@@ -28,6 +28,14 @@ public class ItemRepository : IItemRepository
             .ToListAsync();
     }
 
+    public async Task<IEnumerable<Item>> GetByCollectionAsync(int collectionId, int workspaceId)
+    {
+        await using var context = await _contextFactory.CreateDbContextAsync();
+        return await context.Items.AsNoTracking()
+            .Where(item => item.WorkspaceId == workspaceId && item.CollectionId == collectionId)
+            .ToListAsync();
+    }
+
     public async Task<IEnumerable<Item>> GetByCategoryIdsAsync(IEnumerable<int> categoryIds, int workspaceId)
     {
         await using var context = await _contextFactory.CreateDbContextAsync();
@@ -91,6 +99,17 @@ public class ItemRepository : IItemRepository
         await AdjustCollectionImageStatsAsync(context, existingItem.CollectionId, newImages, oldImages);
 
         return existingItem;
+    }
+
+    public async Task<Item?> MoveAsync(int id, int? categoryId, int workspaceId)
+    {
+        await using var context = await _contextFactory.CreateDbContextAsync();
+        var item = await context.Items.FirstOrDefaultAsync(item => item.Id == id && item.WorkspaceId == workspaceId);
+        if (item is null) return null;
+
+        item.CategoryId = categoryId;
+        await context.SaveChangesAsync();
+        return item;
     }
 
     public async Task<bool> DeleteAsync(int id, int workspaceId)

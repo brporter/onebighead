@@ -6,5 +6,6 @@ namespace OneBigHead.Server.Services.Items;
 public interface IItemReadService
 {
     Task<IReadOnlyList<Item>> GetAllAsync(int workspaceId, int? categoryId = null, bool includeDescendants = false);
+    Task<IReadOnlyList<Item>?> GetCollectionAsync(int workspaceId, int collectionId);
     Task<Item?> GetByIdAsync(int id, int workspaceId);
 }

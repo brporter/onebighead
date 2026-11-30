@@ -72,10 +72,10 @@ function CollectionBrowser({ collectionId, categoryId }: { collectionId: number;
           onEdit={() => setCategoryManagerOpen(true)} />}
       header={<CollectionHeader collection={collection} homeHref={categoryId === null ? undefined : homeHref}
         showAllCollections={collections.length > 1}
-        actions={collection.effectiveIsPublic ?
+        actions={<><Link to={`${homeHref}/manage`}>Manage collection</Link>{collection.effectiveIsPublic ?
           <PublicBadge effectiveIsPublic={collection.effectiveIsPublic}
             onUnpublish={() => requestUnpublish([{ type: 'collection', id: collectionId }])} /> :
-          <PublishButton onPublish={() => requestPublish([{ type: 'collection', id: collectionId }])} />} />}>
+          <PublishButton onPublish={() => requestPublish([{ type: 'collection', id: collectionId }])} />}</>} />}>
       <BulkUpdateStatus job={bulk.job} error={bulk.error} onRetry={bulk.retry} />
       {categoriesError ? <ContentState kind="error" title="Unable to load categories"
         action={<button type="button" onClick={() => void loadCategoriesForCollection(collectionId)}>Try again</button>}>{categoriesError}</ContentState> :

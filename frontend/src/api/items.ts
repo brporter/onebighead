@@ -5,6 +5,7 @@ import { api, type RequestOptions } from './client';
 import type { Item } from '../utils/types';
 
 export interface GetItemsOptions {
+  collectionId?: number;
   categoryId?: number;
   includeDescendants?: boolean;
   etag?: string;
@@ -27,7 +28,8 @@ export const itemsApi = {
     }
 
     const queryString = params.toString();
-    const endpoint = queryString ? `/items?${queryString}` : '/items';
+    const path = options.collectionId === undefined ? '/items' : `/collections/${options.collectionId}/items`;
+    const endpoint = queryString ? `${path}?${queryString}` : path;
 
     const headers: globalThis.HeadersInit = {};
     if (options.etag) {
@@ -56,6 +58,10 @@ export const itemsApi = {
 
   update(id: number, item: Item): Promise<Item> {
     return api.put<Item>(`/items/${id}`, item);
+  },
+
+  move(id: number, categoryId: number | null): Promise<Item> {
+    return api.put<Item>(`/items/${id}/category`, { categoryId });
   },
 
   delete(id: number): Promise<void> {

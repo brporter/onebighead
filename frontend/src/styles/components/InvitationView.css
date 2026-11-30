@@ -4,4 +4,4 @@
 .invitation-view__card h2, .invitation-view__card p { margin: 0; line-height: 1.5; }
 .invitation-view__join { min-height: 44px; padding: var(--space-sm) var(--space-md); border: none; border-radius: var(--radius-md); background: var(--color-primary); color: var(--color-primary-text); font: inherit; font-weight: 600; cursor: pointer; }
 .invitation-view__join:disabled { opacity: 0.6; cursor: not-allowed; }
-.invitation-view__join:focus-visible { outline: 2px solid var(--color-primary); outline-offset: 3px; }
+.invitation-view__join:focus-visible { outline: var(--focus-ring); outline-offset: var(--focus-offset); }

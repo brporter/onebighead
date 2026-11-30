@@ -108,7 +108,6 @@
 
 .template-form__input:focus,
 .template-form__textarea:focus {
-  outline: none;
   border-color: var(--color-primary);
   box-shadow: 0 0 0 3px var(--color-primary-subtle);
 }

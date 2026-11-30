@@ -119,6 +119,24 @@ public class ItemsControllerTests
     [Theory]
     [InlineData(true)]
     [InlineData(false)]
+    public async Task GetCollectionItems_UsesTheAuthenticatedWorkspace(bool exists)
+    {
+        Item[]? items = exists ? [new() { Id = 1, CollectionId = 42 }] : null;
+        _mockItemReads.Setup(reads => reads.GetCollectionAsync(TestWorkspaceId, 42)).ReturnsAsync(items);
+        var result = (await _controller.GetCollectionItems(42)).Result;
+
+        if (exists)
+        {
+            Assert.Equal(items, Assert.IsAssignableFrom<IEnumerable<Item>>(Assert.IsType<OkObjectResult>(result).Value));
+            Assert.False(string.IsNullOrEmpty(_controller.Response.Headers.ETag));
+        }
+        else Assert.IsType<NotFoundResult>(result);
+        _mockItemReads.Verify(reads => reads.GetCollectionAsync(TestWorkspaceId, 42), Times.Once);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
     public async Task GetItem_MapsTheScopedProjection(bool exists)
     {
         var item = exists ? new Item { Id = 10, Name = "Dune" } : null;

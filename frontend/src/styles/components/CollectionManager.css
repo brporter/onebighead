@@ -1,0 +1,352 @@
+.collection-manager {
+  --manager-rail: var(--control-height);
+  --manager-toolbar-height: calc(var(--control-height) + var(--space-md) + 1px);
+  --manager-category-width: clamp(11rem, 20vw, 16rem);
+  min-width: 0;
+  max-width: 100%;
+  width: min(100%, 100rem);
+  margin-inline: auto;
+  padding: var(--page-gutter);
+  flex: 1;
+}
+
+.collection-manager[data-categories-collapsed="true"] {
+  --manager-category-width: var(--manager-rail);
+}
+
+.collection-manager [hidden] {
+  display: none !important;
+}
+
+.collection-manager__layout,
+.collection-manager__editor-layout {
+  display: grid;
+  min-width: 0;
+}
+
+.collection-manager__layout {
+  grid-template-columns: var(--manager-category-width) minmax(0, 1fr);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  background: var(--color-surface);
+}
+
+.collection-manager__main,
+.collection-manager__editor {
+  min-width: 0;
+  padding: var(--panel-padding);
+}
+
+.collection-manager__editor-layout {
+  grid-template-columns: clamp(10rem, 17vw, 15rem) minmax(0, 1fr);
+}
+
+.collection-manager__editor-layout[data-inventory-collapsed="true"] {
+  grid-template-columns: var(--manager-rail) minmax(0, 1fr);
+}
+
+.collection-manager__category-pane,
+.collection-manager__reference {
+  min-width: 0;
+  background: var(--color-surface-alt);
+  border-inline-end: 1px solid var(--color-border);
+  border-start-start-radius: var(--radius-lg);
+  border-end-start-radius: var(--radius-lg);
+}
+
+.collection-manager__reference {
+  border-radius: var(--radius-md) 0 0 var(--radius-md);
+}
+
+.collection-manager__pane-body {
+  position: sticky;
+  top: var(--site-header-height);
+  padding: var(--space-ms);
+  min-width: 0;
+  max-height: calc(100dvh - var(--site-header-height));
+  scroll-padding: var(--space-sm);
+  overflow: auto;
+}
+
+.collection-manager__reference :is(.collection-manager__pane-body, .collection-manager__pane-open) {
+  top: calc(var(--site-header-height) + var(--manager-toolbar-height));
+}
+
+.collection-manager__reference .collection-manager__pane-body {
+  max-height: calc(100dvh - var(--site-header-height) - var(--manager-toolbar-height));
+}
+
+.collection-manager__pane-open {
+  position: sticky;
+  top: var(--site-header-height);
+  width: 100%;
+  border: none;
+  border-radius: var(--radius-md);
+  background: transparent;
+  color: var(--color-text);
+  min-height: 7rem;
+  writing-mode: vertical-rl;
+  transform: rotate(180deg);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-weight: 700;
+}
+
+.collection-manager__pane-heading {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-sm);
+  margin-bottom: var(--space-ms);
+  min-height: var(--control-height);
+}
+
+.collection-manager__pane-heading h2 {
+  margin: 0;
+  font-size: 1.15rem;
+  overflow-wrap: anywhere;
+}
+
+.collection-manager__pane-body .collection-manager__pane-heading {
+  padding-inline-end: calc(var(--control-height) + var(--space-xs));
+}
+
+.collection-manager__icon {
+  flex: 0 0 auto;
+  min-width: var(--control-height);
+  padding: 0;
+  font-size: 1.1rem;
+}
+
+.collection-manager__pane-close {
+  position: absolute;
+  inset-block-start: var(--space-ms);
+  inset-inline-end: var(--space-ms);
+  font-size: 1.3rem;
+}
+
+.collection-manager__categories,
+.collection-manager__reference-items,
+.collection-manager__phone-items {
+  padding: 0;
+  display: grid;
+  gap: var(--space-xs);
+  margin: var(--space-sm) 0;
+  list-style: none;
+}
+
+.collection-manager__category-row {
+  display: flex;
+  gap: var(--space-xs);
+  align-items: center;
+}
+
+.collection-manager__category-name,
+.collection-manager__reference-items button,
+.collection-manager__phone-items button {
+  flex: 1;
+  width: 100%;
+  min-width: 0;
+  min-height: var(--control-height);
+  padding: var(--space-sm);
+  text-align: start;
+  border-color: transparent;
+  background: transparent;
+  color: var(--color-text);
+  overflow-wrap: anywhere;
+}
+
+.collection-manager__app-links {
+  margin-top: var(--space-md);
+  padding: var(--space-ms);
+  background: var(--color-surface-alt);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+}
+
+.collection-manager__app-links h3 {
+  margin: 0;
+}
+
+.collection-manager__app-links a + a {
+  margin-inline-start: var(--space-ms);
+}
+
+.collection-manager__pane-open:hover,
+.collection-manager__category-name:hover,
+.collection-manager__reference-items button:hover,
+.collection-manager__phone-items button:hover {
+  background: var(--color-primary-subtle);
+}
+
+.collection-manager__category-name[aria-current="true"],
+.collection-manager__reference-items button[aria-current="true"] {
+  background: var(--color-primary-subtle);
+  border-color: var(--color-primary);
+  font-weight: 700;
+}
+
+.collection-manager__reference input[type="search"] {
+  width: 100%;
+  min-width: 0;
+}
+
+.collection-manager__filters,
+.collection-manager__bulk,
+.collection-manager__pagination {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-sm);
+  margin-block: var(--space-ms);
+}
+
+.collection-manager__filters input {
+  flex: 1;
+  min-width: min(100%, 12rem);
+}
+
+.collection-manager__muted,
+.collection-manager small {
+  color: var(--color-text-secondary);
+  font-size: .85rem;
+}
+
+.collection-manager__table {
+  overflow-x: auto;
+}
+
+.collection-manager__table table {
+  width: 100%;
+  border-collapse: collapse;
+  text-align: start;
+}
+
+.collection-manager__table :is(th, td) {
+  padding: var(--space-xs) var(--space-sm);
+  border-bottom: 1px solid var(--color-border);
+  text-align: start;
+}
+
+.collection-manager__table th {
+  background: var(--color-surface-alt);
+}
+
+.collection-manager__table tbody tr:hover {
+  background: var(--color-primary-subtle);
+}
+
+.collection-manager__table .btn--link {
+  text-align: start;
+  overflow-wrap: anywhere;
+}
+
+.collection-manager__phone-items button {
+  display: grid;
+  gap: var(--space-xs);
+  border-color: var(--color-border);
+}
+
+.collection-manager__toolbar {
+  position: sticky;
+  top: var(--site-header-height);
+  z-index: 2;
+  padding-block: var(--space-sm);
+  border-bottom: 1px solid var(--color-border);
+  background: var(--color-surface);
+}
+
+.collection-manager .detail--inline {
+  width: 100%;
+  max-width: none;
+  padding: var(--panel-padding);
+  overflow: visible;
+}
+
+.collection-manager .detail--inline .detail__header {
+  margin-bottom: 0;
+}
+
+.collection-manager .detail--inline .item-editor__fields {
+  gap: var(--space-md);
+}
+
+.collection-manager .detail--inline .item-editor__basics {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-ms);
+  padding: var(--space-ms);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+}
+
+.collection-manager .item-editor__visibility {
+  grid-column: 1 / -1;
+  margin: 0;
+  color: var(--color-text-secondary);
+  font-size: .85rem;
+}
+
+.collection-manager .detail--inline .propertyEditor {
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  padding: var(--space-ms);
+}
+
+.collection-manager .propertyEditor__heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-sm);
+}
+
+.collection-manager .detail--inline .detail__actions {
+  position: sticky;
+  bottom: 0;
+  display: flex;
+  z-index: 1;
+  background: var(--color-surface);
+  border-top: 1px solid var(--color-border);
+  padding-block: var(--space-sm);
+}
+
+.collection-manager .detail--inline .detail__actions .detail__btn {
+  width: auto;
+  padding-inline: var(--space-md);
+}
+
+.collection-manager[data-viewport="phone"] .collection-manager__layout,
+.collection-manager[data-viewport="phone"] .collection-manager__editor-layout,
+.collection-manager[data-viewport="tablet"] .collection-manager__editor-layout {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.collection-manager[data-viewport="tablet"] .collection-manager__reference {
+  display: none;
+}
+
+.collection-manager[data-viewport="phone"] .collection-manager__editor {
+  padding-inline: 0;
+}
+
+.collection-manager[data-viewport="phone"] .detail--inline .item-editor__basics {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+@media (max-width: 640px) {
+  .collection-manager__toolbar { position: static; }
+}
+
+@media (max-width: 1024px) {
+  .collection-manager__editor-layout,
+  .collection-manager__editor-layout[data-inventory-collapsed="true"] {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .collection-manager__reference {
+    display: none;
+  }
+}

@@ -3,44 +3,6 @@
    ========================================================================== */
 
 :root {
-  /* Colors - Living Gallery Light Mode */
-  --color-bg: #f8f6f3;
-  --color-bg-end: #eee8e0;
-  --color-surface: #ffffff;
-  --color-surface-alt: #f3ede6;
-
-  --color-border: #e5ddd2;
-  --color-border-strong: #d4c4b0;
-
-  --color-text: #3a3028;
-  --color-text-secondary: #5a4e42;
-  --color-text-body: #7a6e62;
-  --color-text-muted: #9a8a78;
-  --color-primary-text: #f0ebe4;
-
-  --color-primary: #3a3028;
-  --color-primary-hover: #4a3f35;
-  --color-primary-subtle: rgba(199, 125, 74, 0.08);
-  --color-accent: #c77d4a;
-
-  /* Semantic Colors */
-  --color-success: #6b8f71;
-  --color-success-bg: rgba(107, 143, 113, 0.1);
-  --color-success-border: #8baf91;
-
-  --color-danger: #b85450;
-  --color-danger-bg: rgba(184, 84, 80, 0.1);
-  --color-danger-border: #d4a098;
-
-  --color-info: #7a8ca8;
-  --color-info-bg: rgba(122, 140, 168, 0.1);
-  --color-info-border: #9aacbf;
-
-  /* Shadows */
-  --shadow-sm: 0 2px 10px rgba(58, 48, 40, 0.05);
-  --shadow-md: 0 6px 20px rgba(58, 48, 40, 0.09);
-  --shadow-lg: 0 20px 50px rgba(58, 48, 40, 0.25);
-
   /* Spacing */
   --space-xs: 0.25rem;
   --space-sm: 0.5rem;
@@ -121,19 +83,22 @@ h1 {
   }
 }
 
-button {
-  font-family: 'DM Sans', sans-serif;
+:where(button) {
+  font-family: inherit;
   border-radius: var(--radius-md);
   border: 1px solid transparent;
-  padding: 7px 16px;
-  font-size: 12px;
+  padding: var(--space-sm) var(--space-md);
+  font-size: 0.9rem;
   font-weight: 500;
   cursor: pointer;
   transition: background-color var(--transition-fast), border-color var(--transition-fast);
 }
 
-button:focus,
-button:focus-visible {
-  outline: 2px solid var(--color-accent);
+:focus-visible {
+  outline: 2px solid var(--color-primary);
   outline-offset: 2px;
+}
+
+:is(.landing__header, .landing__footer) :focus-visible {
+  outline-color: var(--color-primary-text);
 }

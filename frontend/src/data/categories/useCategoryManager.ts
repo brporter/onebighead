@@ -7,7 +7,7 @@ import { categoryOperation, type CategoryCommand, type CategoryManagerPort } fro
 type Editor = { type: 'tree' } | { type: 'quick' } | { type: 'form'; category: Category | null; initialName: string };
 type Destination = 'tree' | 'close';
 
-export function useCategoryManager(collectionId: number, port: CategoryManagerPort, onClose: () => void) {
+export function useCategoryManager(collectionId: number, port: CategoryManagerPort, onClose: () => void, initialCategory?: Category | null) {
   const load = port.loadCategoriesForCollection;
   const fetch = useCallback(async (signal: AbortSignal) => {
     await load(collectionId, { signal, throwOnError: true });
@@ -15,7 +15,10 @@ export function useCategoryManager(collectionId: number, port: CategoryManagerPo
   }, [collectionId, load]);
   const resource = useAsyncData(fetch);
   const categories = port.categories.filter(category => category.collectionId === collectionId);
-  const [editor, setEditor] = useState<Editor>({ type: 'tree' });
+  const direct = initialCategory !== undefined;
+  const [editor, setEditor] = useState<Editor>(() => initialCategory === undefined
+    ? { type: 'tree' }
+    : { type: 'form', category: initialCategory, initialName: '' });
   const [dirty, setDirty] = useState(false);
   const [destination, setDestination] = useState<Destination | null>(null);
   const [operation, setOperation] = useState<ReturnType<typeof categoryOperation> | null>(null);
@@ -28,7 +31,7 @@ export function useCategoryManager(collectionId: number, port: CategoryManagerPo
     setOperation(null);
     setDirty(false);
     setEditor({ type: 'tree' });
-    if (target === 'close') onClose();
+    if (target === 'close' || direct) onClose();
   };
   const leave = (target: Destination) => {
     if (action.pending) return;

@@ -15,7 +15,7 @@
    -------------------------------------------------------------------------- */
 
 .landing__header {
-  background: var(--color-primary);
+  background: var(--color-chrome);
   height: 58px;
   padding: 0 var(--space-lg);
   position: sticky;
@@ -388,7 +388,7 @@
 .landing__form-group input:focus {
   outline: none;
   border-color: var(--color-accent);
-  box-shadow: 0 0 0 3px rgba(199, 125, 74, 0.15);
+  box-shadow: 0 0 0 3px var(--color-accent-focus);
 }
 
 .landing__form-group--checkbox {
@@ -422,7 +422,7 @@
    -------------------------------------------------------------------------- */
 
 .landing__footer {
-  background: var(--color-primary);
+  background: var(--color-chrome);
   padding: var(--space-lg);
   margin-top: auto;
 }
@@ -529,7 +529,7 @@
 
 .landing__sso-button:focus {
   outline: none;
-  box-shadow: 0 0 0 3px rgba(199, 125, 74, 0.15);
+  box-shadow: 0 0 0 3px var(--color-accent-focus);
   border-color: var(--color-accent);
 }
 

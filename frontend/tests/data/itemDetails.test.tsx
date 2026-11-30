@@ -14,7 +14,7 @@ const first = createMockItem();
 const second = createMockItem({ id: 2 });
 function setup() {
   const api = { getAll: vi.fn().mockResolvedValue({ items: [], etag: null, notModified: false }),
-    getById: vi.fn().mockResolvedValue(first), create: vi.fn(), update: vi.fn(), delete: vi.fn() } satisfies ItemGateway;
+    getById: vi.fn().mockResolvedValue(first), create: vi.fn(), update: vi.fn(), move: vi.fn(), delete: vi.fn() } satisfies ItemGateway;
   const sync = vi.fn().mockResolvedValue(undefined);
   const record = vi.fn().mockResolvedValue(undefined);
   return { api, record, ...renderHook(({ collectionId, itemId }) => {

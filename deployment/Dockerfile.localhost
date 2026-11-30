@@ -12,6 +12,7 @@ WORKDIR /src/frontend
 COPY frontend/package.json frontend/package-lock.json ./
 RUN npm ci
 COPY frontend/ ./
+COPY backend/src/backend/wwwroot/css/palette.css /src/backend/src/backend/wwwroot/css/palette.css
 RUN npm run build
 
 # ---- Backend build ----

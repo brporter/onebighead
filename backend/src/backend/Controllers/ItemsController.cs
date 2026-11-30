@@ -24,6 +24,18 @@ public class ItemsController(
         [FromQuery][Range(0, int.MaxValue)] int? take = null)
     {
         var items = await itemReads.GetAllAsync(GetWorkspaceId(), categoryId, includeDescendants);
+        return ListResponse(items, skip, take);
+    }
+
+    [HttpGet("/api/collections/{collectionId:int}/items")]
+    public async Task<ActionResult<IEnumerable<Item>>> GetCollectionItems(int collectionId)
+    {
+        var items = await itemReads.GetCollectionAsync(GetWorkspaceId(), collectionId);
+        return items is null ? NotFound() : ListResponse(items, null, null);
+    }
+
+    private ActionResult<IEnumerable<Item>> ListResponse(IReadOnlyList<Item> items, int? skip, int? take)
+    {
         IEnumerable<Item> page = items;
         if (skip.HasValue) page = page.Skip(skip.Value);
         if (take.HasValue) page = page.Take(take.Value);
@@ -55,6 +67,10 @@ public class ItemsController(
     [HttpPut("{id}")]
     public async Task<ActionResult<Item>> UpdateItem(int id, UpdateItemRequest request) =>
         WriteResponse(await itemWrites.UpdateAsync(GetWorkspaceId(), id, request), created: false);
+
+    [HttpPut("{id}/category")]
+    public async Task<ActionResult<Item>> MoveItem(int id, MoveItemRequest request) =>
+        WriteResponse(await itemWrites.MoveAsync(GetWorkspaceId(), id, request.CategoryId), created: false);
 
     private ActionResult<Item> WriteResponse(ItemWriteResult result, bool created) => result.Status switch
     {

@@ -16,6 +16,15 @@ describe('itemsApi', () => {
   });
 
   describe('getAll', () => {
+    it('reads the collection inventory with its own conditional validator', async () => {
+      mockFetch.mockResolvedValueOnce(new Response('[]', { headers: { ETag: '"collection"' } }));
+      const result = await itemsApi.getAll({ collectionId: 42, etag: '"prior"' });
+      expect(mockFetch).toHaveBeenCalledWith('/api/collections/42/items', expect.objectContaining({
+        headers: expect.any(Headers),
+      }));
+      expect(mockFetch.mock.calls[0][1].headers.get('If-None-Match')).toBe('"prior"');
+      expect(result).toEqual({ items: [], etag: '"collection"', notModified: false });
+    });
     it('should fetch all items without options', async () => {
       const mockItems = [
         createMockItem({ id: 1, name: 'Item 1', categoryId: 1, effectiveIsPublic: true }),
@@ -198,6 +207,15 @@ describe('itemsApi', () => {
     mockFetch.mockResolvedValueOnce({ ok: true, status: 204 });
     await itemsApi.recordView(42);
     expect(mockFetch).toHaveBeenCalledWith('/api/items/42/view', expect.objectContaining({ method: 'POST' }));
+  });
+
+  it('moves only the category assignment through the shared API client', async () => {
+    const item = createMockItem({ id: 42, categoryId: null });
+    mockFetch.mockResolvedValueOnce(new Response(JSON.stringify(item)));
+    await expect(itemsApi.move(42, null)).resolves.toEqual(item);
+    expect(mockFetch).toHaveBeenCalledWith('/api/items/42/category', expect.objectContaining({
+      method: 'PUT', body: JSON.stringify({ categoryId: null }),
+    }));
   });
 });
 

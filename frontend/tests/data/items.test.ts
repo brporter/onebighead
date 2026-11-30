@@ -12,7 +12,7 @@ const second = createMockItem({ id: 2, categoryId: 2 });
 const response = (items = [first], etag: string | null = 'v1'): GetItemsResult => ({ items, etag, notModified: false });
 function setup() {
   const api = { getAll: vi.fn().mockResolvedValue(response()), getById: vi.fn().mockResolvedValue(first),
-    create: vi.fn().mockResolvedValue(second), update: vi.fn(), delete: vi.fn() } satisfies ItemGateway;
+    create: vi.fn().mockResolvedValue(second), update: vi.fn(), move: vi.fn(), delete: vi.fn() } satisfies ItemGateway;
   const sync = vi.fn().mockResolvedValue(undefined);
   return { api, sync, ...renderHook(() => useItems(api, sync)) };
 }
@@ -20,6 +20,40 @@ function setup() {
 describe('items module', () => {
   afterEach(() => vi.restoreAllMocks());
 
+  it('updates collection membership after moving and retires moves with their workspace', async () => {
+    const { result, api, sync, unmount } = setup();
+    const moved = { ...first, categoryId: 5 };
+    api.move.mockResolvedValueOnce(moved);
+    await act(async () => { await result.current.loadItemsForCollection(1); });
+    await act(async () => { expect(await result.current.moveItem(1, 5)).toEqual(moved); });
+    expect(api.move).toHaveBeenCalledWith(1, 5);
+    expect(api.getAll).toHaveBeenLastCalledWith({ collectionId: 1, etag: undefined }, { signal: undefined });
+    expect(sync).toHaveBeenCalledWith(1);
+    const pending = deferred<typeof first>();
+    api.move.mockReturnValueOnce(pending.promise);
+    const move = result.current.moveItem;
+    const request = move(1, null);
+    unmount();
+    pending.resolve(first);
+    await expect(request).resolves.toEqual(first);
+    await expect(move(1, 5)).rejects.toMatchObject({ name: 'AbortError' });
+    expect(sync).toHaveBeenCalledOnce();
+  });
+  it('separates collection validators from category validators and refreshes the active collection after a write', async () => {
+    const { result, api } = setup();
+    api.getAll.mockResolvedValueOnce(response([first], 'category')).mockResolvedValueOnce(response([first, second], 'collection'));
+    await act(async () => { await result.current.loadItemsForCategory(1); });
+    await act(async () => { await result.current.loadItemsForCollection(1); });
+    expect(api.getAll).toHaveBeenLastCalledWith({ collectionId: 1, etag: undefined }, undefined);
+    expect(result.current.items).toEqual([first, second]);
+    await act(async () => { await result.current.loadItemsForCollection(1); });
+    expect(api.getAll).toHaveBeenLastCalledWith({ collectionId: 1, etag: 'collection' }, undefined);
+    await act(async () => { await result.current.addItem(second); });
+    expect(api.getAll).toHaveBeenLastCalledWith({ collectionId: 1, etag: undefined }, { signal: undefined });
+    const options = { signal: new AbortController().signal };
+    await act(async () => { await result.current.refreshLoadedItems(options); });
+    expect(api.getAll).toHaveBeenLastCalledWith({ collectionId: 1, etag: undefined }, options);
+  });
   it('keeps a stable loader and revalidates cached items using their ETag', async () => {
     const { result, api } = setup();
     const load = result.current.loadItemsForCategory;

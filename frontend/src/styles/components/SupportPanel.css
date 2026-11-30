@@ -19,7 +19,7 @@
 .support-panel__button--primary:hover:not(:disabled) { background: var(--color-primary-hover); }
 .support-panel__button--danger { color: var(--color-danger); border-color: var(--color-danger); }
 .support-panel__button:disabled { opacity: 0.6; cursor: not-allowed; }
-.support-panel__button:focus-visible, .support-card:focus-visible { outline: 2px solid var(--color-accent); outline-offset: 3px; }
+.support-panel__button:focus-visible, .support-card:focus-visible { outline: var(--focus-ring); outline-offset: var(--focus-offset); }
 .support-panel__field { display: flex; flex-direction: column; gap: var(--space-xs); }
 .support-panel__field select, .support-conversation textarea {
   min-height: 44px;
@@ -31,7 +31,7 @@
   color: var(--color-text);
   font: inherit;
 }
-.support-panel__field select:focus-visible, .support-conversation textarea:focus-visible { outline: 2px solid var(--color-accent); outline-offset: 2px; }
+.support-panel__field select:focus-visible, .support-conversation textarea:focus-visible { outline: var(--focus-ring); outline-offset: var(--focus-offset); }
 .support-conversation textarea { resize: vertical; width: 100%; box-sizing: border-box; }
 .support-card {
   display: flex;

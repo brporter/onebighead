@@ -5,8 +5,67 @@ import { readFileSync } from 'node:fs';
 const styles = Object.fromEntries(Object.keys(import.meta.glob('../src/**/*.css')).map(path =>
   [path, readFileSync(new URL(path, import.meta.url), 'utf8')]));
 const components = import.meta.glob('../src/components/**/*.tsx', { query: '?raw', import: 'default', eager: true });
+const palettePath = '../../backend/src/backend/wwwroot/css/palette.css';
+const layoutPath = '../../backend/src/backend/Pages/Shared/_Layout.cshtml';
+const palette = readFileSync(new URL(palettePath, import.meta.url), 'utf8');
 
 describe('design system', () => {
+  it('uses the selected River Slate palette in the React app and server-rendered pages', () => {
+    expect(styles['../src/styles/index.css']).toContain(`@import '../${palettePath}';`);
+    const layout = readFileSync(new URL(layoutPath, import.meta.url), 'utf8');
+    expect(layout).toContain('href="~/css/palette.css"');
+    expect(layout.indexOf('~/css/palette.css')).toBeLessThan(layout.indexOf('~/css/site.css'));
+    for (const [token, color] of Object.entries({
+      bg: '#eef2f6',
+      'surface-alt': '#f4f7fa',
+      'border-strong': '#818c9a',
+      text: '#17283a',
+      'text-muted': '#536174',
+      primary: '#235b84',
+      'primary-hover': '#17466b',
+      'primary-subtle': '#deedf8',
+      'success-bg': '#e7f2e9',
+      'danger-bg': '#faeeec',
+    })) {
+      expect(palette).toContain(`--color-${token}: ${color};`);
+    }
+    for (const name of ['App', 'components/PublicLayout']) {
+      expect(styles[`../src/styles/${name}.css`]).toContain('background: var(--color-chrome)');
+    }
+    const status = styles['../src/styles/components/publish.css'];
+    expect(status).toContain('background: var(--color-success-bg)');
+    expect(status).toContain('color: var(--color-danger)');
+  });
+
+  it('shares gutters, panel spacing, and a keyboard focus ring across app surfaces', () => {
+    const base = styles['../src/styles/index.css'];
+    expect(base).toContain(':focus-visible {\n  outline: var(--focus-ring);');
+    expect(base).toContain('@media (pointer: coarse), (max-width: 640px)');
+    for (const name of ['App', 'components/CollectionManager', 'components/CollectionLayout', 'components/PublicLayout', 'components/AdminPanel']) {
+      expect(styles[`../src/styles/${name}.css`]).toContain('var(--page-gutter)');
+    }
+    for (const name of ['SettingsView', 'components/CollectionManager', 'components/CollectionEditor', 'components/ModalDialog']) {
+      expect(styles[`../src/styles/${name}.css`]).toContain('var(--panel-padding)');
+    }
+  });
+
+  it('keeps manager selection and compact controls local to their panes', () => {
+    const css = styles['../src/styles/components/CollectionManager.css'];
+    expect(css).toContain('.collection-manager__category-name[aria-current="true"]');
+    expect(css).toContain('.collection-manager__reference-items button[aria-current="true"]');
+    expect(css).toContain('top: calc(var(--site-header-height) + var(--manager-toolbar-height))');
+    expect(css).not.toMatch(/\.collection-manager button/);
+    expect(components['../src/components/collection/ManagerInventory.tsx']).toContain('modal__button modal__button--primary');
+  });
+
+  it('loads header support styles and keeps navigation and account controls aligned on small screens', () => {
+    const app = styles['../src/styles/App.css'];
+    expect(app).toContain("@import './Support.css'");
+    expect(app).toContain('.site-header .userButton,\n.site-header .support-link');
+    expect(app).toMatch(/\.site-header__actions \{\s*order: 2;\s*flex-basis: 100%;\s*flex-wrap: wrap;/);
+    expect(styles['../src/styles/Support.css']).toContain('width: var(--control-height)');
+  });
+
   it('gives deletion counts enough room for complete labels in narrow dialogs', () => {
     const css = styles['../src/styles/components/DeletionStatsGrid.css'];
     expect(css).toContain('grid-template-columns: repeat(auto-fit, minmax(min(100%, 8rem), 1fr))');
@@ -149,7 +208,7 @@ describe('design system', () => {
     expect(styles['../src/styles/SettingsView.css']).not.toMatch(/\.deletion-modal|\.deletion-stats-grid|\.settings-workspace-card|\.settings-export-card/);
   });
   it('defines every CSS token used without a fallback', () => {
-    const css = Object.values(styles).join('\n');
+    const css = [palette, ...Object.values(styles)].join('\n');
     const definitions = new Set([...css.matchAll(/(--[\w-]+)\s*:/g)].map(match => match[1]));
     const missing = Object.entries(styles).flatMap(([path, text]) =>
       [...String(text).matchAll(/var\((--[\w-]+)\)/g)]

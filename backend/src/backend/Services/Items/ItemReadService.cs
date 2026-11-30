@@ -38,6 +38,17 @@ public sealed class ItemReadService(
         return result;
     }
 
+    public async Task<IReadOnlyList<Item>?> GetCollectionAsync(int workspaceId, int collectionId)
+    {
+        var collection = await collections.GetByIdAsync(collectionId, workspaceId);
+        if (collection is null) return null;
+
+        var categoryList = await categories.GetByCollectionAsync(collectionId, workspaceId);
+        var result = (await items.GetByCollectionAsync(collectionId, workspaceId)).OrderBy(item => item.Id).ToList();
+        Project(result, collection, categoryList);
+        return result;
+    }
+
     public async Task<Item?> GetByIdAsync(int id, int workspaceId)
     {
         var item = await items.GetByIdAsync(id, workspaceId);

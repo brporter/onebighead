@@ -52,6 +52,7 @@ vi.mock('../src/contexts/usePublish', () => ({
 function renderWithRouter(initialRoute = '/collections') {
   const router = createMemoryRouter([{ path: '/', element: <App />, children: [
     { path: 'collections', element: <CollectionView /> },
+    { path: 'collections/:collectionId/manage', element: <h1>Collection manager</h1> },
     { path: 'collections/:collectionId', element: <CategoryView /> },
     { path: 'collections/:collectionId/categories/:categoryId', element: <CategoryView /> },
     { path: 'collections/:collectionId/items/:itemId', element: <ItemView /> },

@@ -7,5 +7,6 @@ public interface IItemWriteService
 {
     Task<ItemWriteResult> CreateAsync(int workspaceId, CreateItemRequest request);
     Task<ItemWriteResult> UpdateAsync(int workspaceId, int id, UpdateItemRequest request);
+    Task<ItemWriteResult> MoveAsync(int workspaceId, int id, int? categoryId);
     Task<bool> DeleteAsync(int workspaceId, int id);
 }

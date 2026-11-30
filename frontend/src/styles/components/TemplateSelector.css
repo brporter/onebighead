@@ -20,4 +20,4 @@
 .template-selector__property { padding: var(--space-xs) var(--space-sm); background: var(--color-surface-alt); border-radius: var(--radius-sm); }
 .template-selector__footer { display: grid; justify-items: center; gap: var(--space-sm); padding: var(--space-md) var(--space-lg); border-top: 1px solid var(--color-border); }
 .template-selector__footer p { margin: 0; text-align: center; color: var(--color-text-secondary); font-size: 0.875rem; }
-.template-selector button:focus-visible { outline: 2px solid var(--color-primary); outline-offset: 2px; }
+.template-selector button:focus-visible { outline: var(--focus-ring); outline-offset: var(--focus-offset); }

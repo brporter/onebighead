@@ -99,6 +99,38 @@ public class ItemsControllerIntegrationTests : IDisposable
     }
 
     [Fact]
+    public async Task CollectionInventory_OnlyIncludesItemsFromTheRequestedCollectionAndWorkspace()
+    {
+        _context.Items.AddRange(
+            new Item { Id = 101, WorkspaceId = TestWorkspaceId, CollectionId = TestCollectionId, Name = "Included" },
+            new Item { Id = 102, WorkspaceId = TestWorkspaceId, CollectionId = 2, Name = "Other collection" },
+            new Item { Id = 103, WorkspaceId = 2, CollectionId = TestCollectionId, Name = "Other workspace" });
+        await _context.SaveChangesAsync();
+
+        var result = Assert.IsType<OkObjectResult>((await _controller.GetCollectionItems(TestCollectionId)).Result);
+
+        Assert.Equal(101, Assert.Single(Assert.IsAssignableFrom<IEnumerable<Item>>(result.Value)).Id);
+    }
+
+    [Fact]
+    public async Task MoveItem_ReassignsOnlyTheCategory()
+    {
+        _context.Categories.Add(new Category { Id = 2, WorkspaceId = TestWorkspaceId, CollectionId = TestCollectionId, Name = "Destination" });
+        _context.Items.Add(new Item { Id = 20, WorkspaceId = TestWorkspaceId, CollectionId = TestCollectionId,
+            Name = "Keep name", Summary = "Keep summary", Description = "Keep description",
+            Properties = [new("Details", "Author", "Keep value")], Visibility = Visibility.Public });
+        await _context.SaveChangesAsync();
+
+        var moved = Assert.IsType<Item>(Assert.IsType<OkObjectResult>((await _controller.MoveItem(20, new(2))).Result).Value);
+        Assert.Equal(2, moved.CategoryId);
+        Assert.Equal("Keep name", moved.Name);
+        Assert.Equal("Keep summary", moved.Summary);
+        Assert.Equal("Keep description", moved.Description);
+        Assert.Equal("Keep value", Assert.Single(moved.Properties).Value);
+        Assert.Equal(Visibility.Public, moved.Visibility);
+    }
+
+    [Fact]
     public async Task CreateItem_WithUserFlag_PersistsAndReturnsFlag()
     {
         // Arrange - Simulate the JSON that the frontend would send

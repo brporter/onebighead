@@ -217,11 +217,12 @@ it('recovers an invitation-list failure without disabling member management', as
 });
 
 it('confirms replacement and cancellation of pending links and retains confirmed data if refresh fails', async () => {
-  const pending = createdInvitation().invitation;
+  const pending = { ...createdInvitation().invitation, expiresAt: new Date(Date.now() + 86_400_000).toISOString() };
   api.getInvitations.mockResolvedValueOnce([pending, { ...pending, invitationId: 'other', email: 'other@example.com', role: WorkspaceRole.WorkspaceAdmin }]).mockRejectedValue(new Error('Offline'));
   render(<UserManagement />);
   await loaded();
   const renew = await screen.findByRole('button', { name: 'Create new link for new@example.com' });
+  expect(screen.getAllByText(/Expires /)).toHaveLength(2);
   vi.mocked(window.confirm).mockReturnValueOnce(false);
   await userEvent.click(renew);
   expect(api.inviteUser).not.toHaveBeenCalled();

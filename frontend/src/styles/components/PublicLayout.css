@@ -6,9 +6,10 @@
 }
 
 .publicLayout__header {
-  background: var(--color-surface);
+  background: var(--color-chrome);
+  --focus-ring: 2px solid var(--color-primary-text);
   border-bottom: 1px solid var(--color-border);
-  padding: 0 var(--space-xl);
+  padding: 0 var(--page-gutter);
 }
 
 .publicLayout__headerContent {
@@ -29,22 +30,23 @@
   overflow-wrap: anywhere;
   min-width: 0;
   font-weight: 600;
-  color: var(--color-text);
+  color: var(--color-primary-text);
   text-decoration: none;
 }
 
 .publicLayout__brand:hover {
-  color: var(--color-primary);
+  color: var(--color-primary-text);
 }
 
 .publicLayout__signIn {
-  color: var(--color-primary);
+  color: var(--color-primary-text);
   text-decoration: none;
   font-size: 0.875rem;
   font-weight: 500;
 }
 
 .publicLayout__signIn:hover {
+  color: var(--color-primary-text);
   text-decoration: underline;
 }
 
@@ -53,13 +55,13 @@
   max-width: 1200px;
   margin: 0 auto;
   width: 100%;
-  padding: clamp(1rem, 4vw, 2rem);
+  padding: var(--page-gutter);
 }
 
 .publicLayout__footer {
   background: var(--color-surface);
   border-top: 1px solid var(--color-border);
-  padding: var(--space-md) var(--space-xl);
+  padding: var(--space-md) var(--page-gutter);
 }
 
 .publicLayout__footerContent {
@@ -73,7 +75,4 @@
   font-size: 0.75rem;
 }
 
-.publicLayout a:focus-visible { outline: 3px solid var(--color-accent); outline-offset: 4px; }
-@media (max-width: 600px) {
-  .publicLayout__header, .publicLayout__footer { padding-inline: var(--space-md); }
-}
+.publicLayout a:focus-visible { outline: var(--focus-ring); outline-offset: var(--focus-offset); }

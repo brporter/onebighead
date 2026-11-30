@@ -26,7 +26,7 @@ const button = (name: string) => screen.getByRole('button', { name });
 function show() {
   router = createMemoryRouter([
     { path: '/welcome', element: <WelcomeView /> },
-    { path: '/collections/:id', element: <h1>Created collection</h1> },
+    { path: '/collections/:id/manage', element: <h1>Created collection</h1> },
     { path: '/collections', element: <h1>Collections</h1> },
     { path: '/other', element: <h1>Other page</h1> },
   ], { initialEntries: ['/welcome'] });
@@ -46,7 +46,7 @@ it.each([false, null])('redirects a direct welcome visit without administrator a
   expect(screen.getByRole('heading', { name: 'Collections' })).toBeInTheDocument();
 });
 
-it.each([['Complete Setup', '/collections/123'], ['Skip Setup', '/collections'], ['Recover completed welcome', '/collections']])('allows intentional %s navigation while the wizard still reports saving', async (action, destination) => {
+it.each([['Complete Setup', '/collections/123/manage'], ['Skip Setup', '/collections'], ['Recover completed welcome', '/collections']])('allows intentional %s navigation while the wizard still reports saving', async (action, destination) => {
   show();
   fireEvent.click(button('Start save'));
   fireEvent.click(button(action));

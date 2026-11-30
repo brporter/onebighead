@@ -7,6 +7,7 @@ import '../../styles/components/PropertyEditor.css';
 interface PropertyEditorProps {
   properties: ItemPropertyDraft[];
   onChange: (properties: ItemPropertyDraft[]) => void;
+  actionAtTop?: boolean;
 }
 
 const CLASS_NAMES = {
@@ -19,7 +20,7 @@ const CLASS_NAMES = {
   removeButton: 'propertyEditor__remove',
 };
 
-function PropertyEditor({ properties, onChange }: PropertyEditorProps) {
+function PropertyEditor({ properties, onChange, actionAtTop = false }: PropertyEditorProps) {
   const { propertyCategorySuggestions, propertyNameSuggestions, addLocalCategorySuggestion, addLocalNameSuggestion } = useSuggestionsData();
   const id = useId();
   const root = useRef<HTMLElement>(null);
@@ -49,8 +50,10 @@ function PropertyEditor({ properties, onChange }: PropertyEditorProps) {
     onChange([...properties, property]);
   }
 
+  const heading = <h3 className="propertyEditor__label" id={`${id}-heading`}>Properties</h3>;
+  const add = <button type="button" className="propertyEditor__add" onClick={handleAddProperty}>+ Add Property</button>;
   return <section className="propertyEditor" ref={root} aria-labelledby={`${id}-heading`}>
-    <h3 className="propertyEditor__label" id={`${id}-heading`}>Properties</h3>
+    {actionAtTop ? <div className="propertyEditor__heading">{heading}{add}</div> : heading}
     <p className="propertyEditor__hint">Add a category, name and value. Drag properties within a category to reorder them.</p>
     {properties.length === 0 ? <div className="propertyEditor__empty">
       <p>No properties yet. Add properties to describe your item.</p>
@@ -61,7 +64,7 @@ function PropertyEditor({ properties, onChange }: PropertyEditorProps) {
       onFieldBlur={handleFieldBlur}
       onRemove={propertyId => onChange(properties.filter(property => property.id !== propertyId))}
     />}
-    <button type="button" className="propertyEditor__add" onClick={handleAddProperty}>+ Add Property</button>
+    {!actionAtTop && add}
     <datalist id={`${id}-categories`}>
       {propertyCategorySuggestions.map(category => <option key={category} value={category} />)}
     </datalist>

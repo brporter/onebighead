@@ -17,7 +17,7 @@ const response = (items: Item[], etag = 'fresh'): GetItemsResult => ({ items, et
 const operations = ['create', 'update', 'delete'] as const;
 function setup() {
   const api = { getAll: vi.fn().mockResolvedValue(response([first, sibling])), getById: vi.fn().mockResolvedValue(first),
-    create: vi.fn().mockResolvedValue(saved), update: vi.fn().mockResolvedValue(saved), delete: vi.fn() } satisfies ItemGateway;
+    create: vi.fn().mockResolvedValue(saved), update: vi.fn().mockResolvedValue(saved), move: vi.fn(), delete: vi.fn() } satisfies ItemGateway;
   const sync = vi.fn().mockResolvedValue(undefined);
   return { api, sync, ...renderHook(() => useItems(api, sync)) };
 }

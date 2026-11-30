@@ -6,14 +6,15 @@ import { useAsyncResource, type ResourceLoadOptions } from '../shared/useAsyncRe
 import type { ItemRecords } from './ItemRecords';
 
 interface CachedItems { items: Item[]; etag: string | null }
+type ListScope = 'category' | 'collection';
 
 /** Category membership comes from list reads; individual records never add list members. */
 export function useCategoryItems(gateway: Pick<ItemGateway, 'getAll'>, records: ItemRecords) {
   const resource = useAsyncResource<Item[]>([], 'Failed to fetch items');
   const { setData, load } = resource;
-  const cache = useRef(new LruCache<number, CachedItems>(20));
+  const cache = useRef(new LruCache<string, CachedItems>(20));
   const lifetime = useRef({ mounted: true, request: 0, generation: 0, pending: false,
-    active: null as { id: number; options?: ResourceLoadOptions } | null });
+    active: null as { scope: ListScope; id: number; key: string; options?: ResourceLoadOptions } | null });
 
   useEffect(() => {
     const current = lifetime.current;
@@ -23,12 +24,13 @@ export function useCategoryItems(gateway: Pick<ItemGateway, 'getAll'>, records: 
 
   const clearCache = useCallback(() => { cache.current.clear(); }, []);
 
-  const loadCategory = useCallback(async (id: number, options?: ResourceLoadOptions) => {
+  const loadList = useCallback(async (scope: ListScope, id: number, options?: ResourceLoadOptions) => {
     const current = lifetime.current;
     if (!current.mounted) return;
-    const cached = cache.current.get(id);
-    if (cached || current.active?.id !== id) setData(cached?.items ?? []);
-    current.active = { id, options };
+    const key = `${scope}:${id}`;
+    const cached = cache.current.get(key);
+    if (cached || current.active?.key !== key) setData(cached?.items ?? []);
+    current.active = { scope, id, key, options };
     current.pending = true;
     const request = ++current.request;
     try {
@@ -37,15 +39,16 @@ export function useCategoryItems(gateway: Pick<ItemGateway, 'getAll'>, records: 
         for (;;) {
           const generation = current.generation;
           const revision = records.beginRead();
-          const existing = cache.current.get(id);
+          const existing = cache.current.get(key);
           try {
-            const result = await gateway.getAll({ categoryId: id, includeDescendants: true, etag: existing?.etag ?? undefined }, options);
+            const filter = scope === 'category' ? { categoryId: id, includeDescendants: true } : { collectionId: id };
+            const result = await gateway.getAll({ ...filter, etag: existing?.etag ?? undefined }, options);
             options?.signal?.throwIfAborted();
             if (!current.mounted || request !== current.request) return [];
             if (generation !== current.generation) continue;
             if (result.notModified && !existing) throw new Error('Received unchanged items without a cached response');
             const next = result.notModified ? existing! : result;
-            cache.current.set(id, next);
+            cache.current.set(key, next);
             if (!result.notModified) records.accept(next.items.map(item => [item.id!, item]), revision);
             return next.items;
           } catch (error) {
@@ -66,10 +69,13 @@ export function useCategoryItems(gateway: Pick<ItemGateway, 'getAll'>, records: 
     current.generation++;
     const active = current.active;
     if (revalidate && active && !current.pending && !active.options?.signal?.aborted) {
-      void loadCategory(active.id, { signal: active.options?.signal });
+      void loadList(active.scope, active.id, { signal: active.options?.signal });
     }
-  }, [clearCache, loadCategory]);
+  }, [clearCache, loadList]);
+
+  const loadCategory = useCallback((id: number, options?: ResourceLoadOptions) => loadList('category', id, options), [loadList]);
+  const loadCollection = useCallback((id: number, options?: ResourceLoadOptions) => loadList('collection', id, options), [loadList]);
 
   return { items: resource.data, itemsLoading: resource.loading, itemsError: resource.error,
-    loadCategory, invalidate, clearCache };
+    loadCategory, loadCollection, invalidate, clearCache };
 }

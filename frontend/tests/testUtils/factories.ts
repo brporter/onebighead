@@ -256,6 +256,8 @@ export function createMockDataContextValue(overrides: Partial<DataContextValue> 
     itemsLoading: false,
     itemsError: null,
     loadItemsForCategory: vi.fn(),
+    loadItemsForCollection: vi.fn(),
+    moveItem: vi.fn(),
     loadItemById: vi.fn(),
     addItem: vi.fn(),
     updateItem: vi.fn(),

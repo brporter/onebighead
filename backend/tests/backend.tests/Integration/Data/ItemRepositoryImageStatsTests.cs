@@ -40,6 +40,14 @@ public class ItemRepositoryImageStatsTests : IAsyncLifetime
 
     public Task DisposeAsync() => _context.DisposeAsync().AsTask();
 
+    [Fact]
+    public async Task MoveAsync_DoesNotChangeAnItemInAnotherWorkspace()
+    {
+        _context.Items.Add(new Item { Id = 1, WorkspaceId = TestWorkspaceId, CollectionId = TestCollectionId, Name = "Original" });
+        await _context.SaveChangesAsync();
+        Assert.Null(await _repository.MoveAsync(1, null, workspaceId: 2));
+    }
+
     private Guid SeedStoredImage(int sizeBytes)
     {
         var id = Guid.NewGuid();
