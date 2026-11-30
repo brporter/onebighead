@@ -15,7 +15,7 @@ export interface ItemMoveResult {
 export function useItems(gateway: ItemGateway, syncSuggestions: (collectionId: number) => Promise<void>) {
   const [records] = useState(() => new ItemRecords());
   const itemDetails = useSyncExternalStore(records.subscribe, records.getSnapshot);
-  const { items: categoryItems, itemsLoading, itemsError, loadedItemsCollectionId, loadCategory, loadCollection, invalidate, clearCache } = useCategoryItems(gateway, records);
+  const { items: categoryItems, itemsLoading, itemsError, loadedItemsCollectionId, loadCategory, loadCollection, refreshList, invalidate, clearCache } = useCategoryItems(gateway, records);
   const items = useMemo(() => resolveItemRecords(categoryItems, itemDetails), [categoryItems, itemDetails]);
   const lifetime = useRef({ mounted: true });
   const activeSource = useRef<{ type: 'category' | 'collection' | 'item'; id: number } | null>(null);
@@ -73,13 +73,13 @@ export function useItems(gateway: ItemGateway, syncSuggestions: (collectionId: n
     const source = activeSource.current;
     records.invalidate();
     invalidate(false);
-    if (source?.type === 'category') await loadItemsForCategory(source.id, options);
-    else if (source?.type === 'collection') await loadItemsForCollection(source.id, options);
-    else if (source?.type === 'item') {
+    if (source?.type === 'item') {
       const item = await loadItemById(source.id, options);
       if (item === null) throw new Error('The selected item is no longer available. Return to the collection to continue.');
+    } else if (source) {
+      await refreshList(options);
     }
-  }, [records, invalidate, loadItemsForCategory, loadItemsForCollection, loadItemById]);
+  }, [records, invalidate, refreshList, loadItemById]);
 
   const invalidateAndSync = useCallback((collectionId: number) => {
     invalidateItemCache();

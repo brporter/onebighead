@@ -99,15 +99,17 @@ function CollectionManager({ collection, categories, showAllCollections, reorder
   const [offer, setOffer] = useState<ItemPropertyChangeOffer | null>(null);
   const [previewError, setPreviewError] = useState<string | null>(null);
   const preview = useRef<AbortController | null>(null);
+  const routeSignal = useRef<AbortSignal | undefined>(undefined);
   const categoryAction = useAsyncAction();
   const completeNavigation = useUnsavedNavigation(status.dirty, status.pending || moving);
 
-  const refresh = useCallback((signal?: AbortSignal) => {
-    void loadItemsForCollection(collectionId, { signal });
+  const refresh = useCallback(() => {
+    void loadItemsForCollection(collectionId, { signal: routeSignal.current });
   }, [collectionId, loadItemsForCollection]);
   useEffect(() => {
     const controller = new AbortController();
-    refresh(controller.signal);
+    routeSignal.current = controller.signal;
+    refresh();
     return () => controller.abort();
   }, [refresh]);
   useEffect(() => () => preview.current?.abort(), []);

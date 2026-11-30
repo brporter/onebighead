@@ -7,6 +7,7 @@ import type { ItemRecords } from './ItemRecords';
 
 interface CachedItems { items: Item[]; etag: string | null }
 type ListScope = 'category' | 'collection';
+interface ActiveList { scope: ListScope; id: number; key: string; signal?: AbortSignal }
 
 /** Category membership comes from list reads; individual records never add list members. */
 export function useCategoryItems(gateway: Pick<ItemGateway, 'getAll'>, records: ItemRecords) {
@@ -14,8 +15,8 @@ export function useCategoryItems(gateway: Pick<ItemGateway, 'getAll'>, records: 
   const { setData, load } = resource;
   const [loadedItemsCollectionId, setLoadedItemsCollectionId] = useState<number | null>(null);
   const cache = useRef(new LruCache<string, CachedItems>(20));
-  const lifetime = useRef({ mounted: true, request: 0, generation: 0, pending: false,
-    active: null as { scope: ListScope; id: number; key: string; options?: ResourceLoadOptions } | null });
+  const lifetime = useRef({ mounted: true, request: 0, generation: 0,
+    pending: null as { revalidateOnAbort: boolean } | null, active: null as ActiveList | null });
 
   useEffect(() => {
     const current = lifetime.current;
@@ -25,18 +26,13 @@ export function useCategoryItems(gateway: Pick<ItemGateway, 'getAll'>, records: 
 
   const clearCache = useCallback(() => { cache.current.clear(); }, []);
 
-  const loadList = useCallback(async (scope: ListScope, id: number, options?: ResourceLoadOptions) => {
+  const readList = useCallback(async function readList(list: ActiveList, options?: ResourceLoadOptions) {
     const current = lifetime.current;
     if (!current.mounted) return;
-    const key = `${scope}:${id}`;
+    const { scope, id, key, signal } = list;
     const collectionId = scope === 'collection' ? id : null;
-    const cached = cache.current.get(key);
-    if (cached || current.active?.key !== key) {
-      setData(cached?.items ?? []);
-      setLoadedItemsCollectionId(cached ? collectionId : null);
-    }
-    current.active = { scope, id, key, options };
-    current.pending = true;
+    const pending = { revalidateOnAbort: false };
+    current.pending = pending;
     const request = ++current.request;
     try {
       await load(async () => {
@@ -63,9 +59,38 @@ export function useCategoryItems(gateway: Pick<ItemGateway, 'getAll'>, records: 
         }
       }, options, () => setLoadedItemsCollectionId(collectionId));
     } finally {
-      if (request === current.request) current.pending = false;
+      if (request === current.request) {
+        current.pending = null;
+        // A cancelled refresh cannot satisfy a write that invalidated its read.
+        if (pending.revalidateOnAbort && options?.signal?.aborted && !signal?.aborted) {
+          void readList(list, { signal });
+        }
+      }
     }
-  }, [gateway, records, load, setData]);
+  }, [gateway, records, load]);
+
+  const openList = useCallback(async (scope: ListScope, id: number, options?: ResourceLoadOptions) => {
+    const current = lifetime.current;
+    if (!current.mounted) return;
+    const key = `${scope}:${id}`;
+    const cached = cache.current.get(key);
+    if (cached || current.active?.key !== key) {
+      setData(cached?.items ?? []);
+      setLoadedItemsCollectionId(cached && scope === 'collection' ? id : null);
+    }
+    const list = { scope, id, key, signal: options?.signal };
+    current.active = list;
+    await readList(list, options);
+  }, [readList, setData]);
+
+  const refreshList = useCallback(async (options: ResourceLoadOptions) => {
+    const list = lifetime.current.active;
+    if (!list) return;
+    const routeSignal = list.signal;
+    if (!routeSignal) return readList(list, options);
+    const signal = options.signal ? AbortSignal.any([routeSignal, options.signal]) : routeSignal;
+    await readList(list, { ...options, signal });
+  }, [readList]);
 
   const invalidate = useCallback((revalidate: boolean) => {
     const current = lifetime.current;
@@ -73,14 +98,15 @@ export function useCategoryItems(gateway: Pick<ItemGateway, 'getAll'>, records: 
     clearCache();
     current.generation++;
     const active = current.active;
-    if (revalidate && active && !current.pending && !active.options?.signal?.aborted) {
-      void loadList(active.scope, active.id, { signal: active.options?.signal });
+    if (revalidate && active && !active.signal?.aborted) {
+      if (current.pending) current.pending.revalidateOnAbort = true;
+      else void readList(active, { signal: active.signal });
     }
-  }, [clearCache, loadList]);
+  }, [clearCache, readList]);
 
-  const loadCategory = useCallback((id: number, options?: ResourceLoadOptions) => loadList('category', id, options), [loadList]);
-  const loadCollection = useCallback((id: number, options?: ResourceLoadOptions) => loadList('collection', id, options), [loadList]);
+  const loadCategory = useCallback((id: number, options?: ResourceLoadOptions) => openList('category', id, options), [openList]);
+  const loadCollection = useCallback((id: number, options?: ResourceLoadOptions) => openList('collection', id, options), [openList]);
 
   return { items: resource.data, itemsLoading: resource.loading, itemsError: resource.error, loadedItemsCollectionId,
-    loadCategory, loadCollection, invalidate, clearCache };
+    loadCategory, loadCollection, refreshList, invalidate, clearCache };
 }
