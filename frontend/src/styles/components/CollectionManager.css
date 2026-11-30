@@ -143,6 +143,10 @@
   align-items: center;
 }
 
+.collection-manager__category-row .drag-handle {
+  touch-action: none;
+}
+
 .collection-manager__category-name,
 .collection-manager__reference-items button,
 .collection-manager__phone-items button {
@@ -338,6 +342,11 @@
 
 @media (max-width: 640px) {
   .collection-manager__toolbar { position: static; }
+
+  .collection-manager__category-pane :is(.collection-manager__pane-body, .collection-manager__pane-open) {
+    position: relative;
+    top: auto;
+  }
 }
 
 @media (max-width: 1024px) {

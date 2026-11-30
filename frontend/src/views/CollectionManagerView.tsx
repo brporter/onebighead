@@ -144,19 +144,22 @@ function CollectionManager({ collection, categories, showAllCollections, reorder
     setParams(next);
   }
 
-  function leaveAfterSave() {
+  function leaveAfterSave(signal: AbortSignal | undefined) {
+    if (signal?.aborted) return false;
     reportStatus({ dirty: false, pending: false });
     completeNavigation(backToInventory);
+    return true;
   }
 
   async function saveItem(draft: Item) {
+    const signal = routeSignal.current;
     if (draft.id === null) {
       await addItem(draft);
-      leaveAfterSave();
+      leaveAfterSave(signal);
       return;
     }
     const saved = await updateItem(draft.id, draft);
-    leaveAfterSave();
+    if (!leaveAfterSave(signal)) return;
     preview.current?.abort();
     const controller = new AbortController();
     preview.current = controller;
@@ -171,8 +174,9 @@ function CollectionManager({ collection, categories, showAllCollections, reorder
   }
 
   async function removeItem(id: number) {
+    const signal = routeSignal.current;
     await deleteItem(id);
-    leaveAfterSave();
+    leaveAfterSave(signal);
   }
 
   async function moveSelection(ids: number[], destination: number | null) {
@@ -208,7 +212,7 @@ function CollectionManager({ collection, categories, showAllCollections, reorder
         {categoryAction.error && <p role="alert">{categoryAction.error}</p>}
         {previewError && <ContentState kind="error" title="Item saved; related items could not be checked">{previewError}</ContentState>}
         {onCategories ? <>{categoryNavigation}<MobileAppLinks /></> :
-          categoryParam !== null && categoryParam !== 'all' && !category ?
+          !editing && categoryParam !== null && categoryParam !== 'all' && !category ?
             <ContentState kind="error" title="Category not found"
               action={<button type="button" onClick={() => setParams({})}>Categories</button>} /> :
           <>

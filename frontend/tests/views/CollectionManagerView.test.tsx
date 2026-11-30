@@ -355,6 +355,34 @@ it('keeps an item draft through same-collection refreshes and offers local retri
   expect(editName()).toHaveValue(`${bird.name} draft`);
 });
 
+it('keeps a dirty item editor mounted when its inventory category is deleted', async () => {
+  const user = userEvent.setup();
+  const deletion = deferred<void>();
+  vi.mocked(data.deleteCategory).mockReturnValueOnce(deletion.promise);
+  renderRoute('?category=3&item=8');
+  await user.type(editName(), ' draft');
+  await user.click(button('Edit Birds'));
+  const editor = await screen.findByRole('dialog', { name: 'Edit category' });
+  await user.click(within(editor).getByRole('button', { name: 'Delete' }));
+  const confirmation = screen.getByRole('dialog', { name: 'Delete Category' });
+  await user.click(within(confirmation).getByRole('button', { name: 'Delete' }));
+  expect(data.deleteCategory).toHaveBeenCalledWith(3);
+  await updateData({
+    categories: [root, unassigned],
+    items: [{ ...bird, categoryId: unassigned.categoryId }, otherBird, legacy],
+  });
+  await act(async () => { deletion.resolve(); });
+  expect(editName()).toHaveValue(`${bird.name} draft`);
+  expect(screen.queryByText('Category not found')).not.toBeInTheDocument();
+
+  const confirm = vi.spyOn(window, 'confirm').mockReturnValueOnce(false).mockReturnValueOnce(true);
+  await user.click(button('← Full inventory'));
+  expect(confirm).toHaveBeenCalledOnce();
+  expect(editName()).toHaveValue(`${bird.name} draft`);
+  await user.click(button('← Full inventory'));
+  expect(screen.getByText('Category not found')).toBeVisible();
+});
+
 it('retains an empty initialized inventory and its search during a failed refresh', async () => {
   Object.assign(data, { items: [], loadedItemsCollectionId: 1 });
   renderRoute('?category=all');
@@ -386,6 +414,36 @@ it.each([false, true])('cancels a stale property review after leaving the collec
       await review.promise;
     }
   });
+});
+
+it.each(['create', 'update', 'delete'] as const)('ignores a %s that finishes after the manager unmounts', async action => {
+  const user = userEvent.setup();
+  const settled = deferred<void>();
+  vi.spyOn(window, 'confirm').mockReturnValue(true);
+  vi.mocked(data.addItem).mockImplementationOnce(async () => { await settled.promise; return 13; });
+  vi.mocked(data.updateItem).mockImplementationOnce(async (_id, draft) => { await settled.promise; return { ...bird, ...draft }; });
+  vi.mocked(data.deleteItem).mockReturnValueOnce(settled.promise);
+  const initialSearch = action === 'create' ? '?category=3&item=new' : '?category=3&item=8';
+  const view = renderRoute(initialSearch);
+  if (action === 'create') {
+    await user.click(await screen.findByRole('button', { name: 'Start from scratch' }));
+    await user.type(editName(), 'New bird');
+    await user.click(button('Create Item'));
+    expect(data.addItem).toHaveBeenCalledOnce();
+  } else if (action === 'update') {
+    await user.type(screen.getByLabelText('Property name'), ' change');
+    await user.click(button('Save Changes'));
+    expect(data.updateItem).toHaveBeenCalledOnce();
+  } else {
+    await user.click(button('Delete'));
+    expect(data.deleteItem).toHaveBeenCalledOnce();
+  }
+  const navigate = vi.spyOn(router, 'navigate');
+  view.unmount();
+  await act(async () => { settled.resolve(); });
+  expect(navigate).not.toHaveBeenCalled();
+  expect(router.state.location.search).toBe(initialSearch);
+  expect(bulkUpdatesApi.preview).not.toHaveBeenCalled();
 });
 
 it.each([

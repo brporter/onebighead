@@ -54,6 +54,8 @@ describe('design system', () => {
     expect(css).toContain('.collection-manager__category-name[aria-current="true"]');
     expect(css).toContain('.collection-manager__reference-items button[aria-current="true"]');
     expect(css).toContain('top: calc(var(--site-header-height) + var(--manager-toolbar-height))');
+    expect(css).toMatch(/@media \(max-width: 640px\) \{\s*\.collection-manager__toolbar \{ position: static; \}\s*\.collection-manager__category-pane :is\(\.collection-manager__pane-body, \.collection-manager__pane-open\) \{\s*position: relative;\s*top: auto;/);
+    expect(css).toMatch(/\.collection-manager__category-row \.drag-handle \{\s*touch-action: none;/);
     expect(css).not.toMatch(/\.collection-manager button/);
     expect(components['../src/components/collection/ManagerInventory.tsx']).toContain('modal__button modal__button--primary');
   });
