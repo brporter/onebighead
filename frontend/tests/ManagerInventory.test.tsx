@@ -1,7 +1,8 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, expect, it, vi } from 'vitest';
-import type { ComponentProps } from 'react';
+import { useState, type ComponentProps } from 'react';
+import type { ItemMoveResult } from '../src/data/items/useItems';
 import { ManagerInventory } from '../src/components/collection/ManagerInventory';
 import { filterInventory, type InventoryItem } from '../src/data/items/inventoryFilters';
 import { UserFlag } from '../src/utils/types';
@@ -12,6 +13,7 @@ const publication = vi.hoisted(() => ({ requestPublish: vi.fn(), requestUnpublis
 vi.mock('../src/contexts/usePublish', () => ({ usePublish: () => publication }));
 
 const books = createMockCategory({ categoryId: 2, name: 'Books' });
+const unassigned = createMockCategory({ categoryId: 3, name: 'Unassigned Items', isSystem: true });
 const item = (id: number, overrides: Partial<InventoryItem> = {}): InventoryItem =>
   ({ ...createMockItem({ id, categoryId: 2, name: `Item ${id}` }), id, ...overrides });
 const items = [item(1, { userFlag: UserFlag.TradeOrSell }), item(2, { categoryId: null, effectiveIsPublic: true })];
@@ -19,12 +21,21 @@ const button = (name: string) => screen.getByRole('button', { name });
 
 function show(overrides: Partial<ComponentProps<typeof ManagerInventory>> = {}) {
   const props = {
-    items, total: items.length, title: 'Inventory', categories: [books], phone: false,
+    items, total: items.length, title: 'Inventory', categories: [books, unassigned], phone: false,
     search: '', visibility: 'all' as const, order: 'ascending' as const,
-    onSearch: vi.fn(), onVisibility: vi.fn(), onOrder: vi.fn(), onSelect: vi.fn(), onAdd: vi.fn(), onMove: vi.fn().mockResolvedValue(items[0]),
+    onSearch: vi.fn(), onVisibility: vi.fn(), onOrder: vi.fn(), onSelect: vi.fn(), onAdd: vi.fn(),
+    onMove: vi.fn().mockResolvedValue({ failed: [], error: null }),
     ...overrides,
   };
-  render(<ManagerInventory {...props} />);
+  function TestInventory() {
+    const [moving, setMoving] = useState(false);
+    return <ManagerInventory {...props} moving={moving} onMove={async (ids, categoryId) => {
+      setMoving(true);
+      try { return await props.onMove(ids, categoryId); }
+      finally { setMoving(false); }
+    }} />;
+  }
+  render(<TestInventory />);
   return props;
 }
 
@@ -42,7 +53,7 @@ it('supports page selection, each publication action, and individual selection',
   const user = userEvent.setup();
   const props = show();
   expect(screen.getByRole('cell', { name: 'Trade or sell' })).toBeVisible();
-  expect(screen.getByRole('cell', { name: 'Unassigned Items' })).toBeVisible();
+  expect(screen.getByRole('cell', { name: 'No category' })).toBeVisible();
   await user.click(button('Item 1'));
   await user.click(button('+ Item'));
   expect(props.onSelect).toHaveBeenCalledWith(1);
@@ -65,8 +76,8 @@ it('supports page selection, each publication action, and individual selection',
 
 it('retains failed move selections and never retries items already moved successfully', async () => {
   const user = userEvent.setup();
-  const pending = deferred<InventoryItem>();
-  const onMove = vi.fn().mockReturnValueOnce(pending.promise).mockRejectedValueOnce(new Error('Try again')).mockResolvedValueOnce(items[1]);
+  const pending = deferred<ItemMoveResult>();
+  const onMove = vi.fn().mockReturnValueOnce(pending.promise).mockResolvedValueOnce({ failed: [], error: null });
   show({ onMove });
   await user.click(screen.getByRole('checkbox', { name: 'Select all items on this page' }));
   await user.click(button('Move selected'));
@@ -76,11 +87,31 @@ it('retains failed move selections and never retries items already moved success
   expect(button('Moving…')).toBeDisabled();
   fireEvent(dialog, new Event('cancel', { bubbles: true, cancelable: true }));
   expect(dialog).toBeVisible();
-  pending.resolve(items[0]);
+  pending.resolve({ failed: [2], error: 'Try again' });
   expect(await screen.findByRole('alert')).toHaveTextContent('Try again');
   await user.click(button('Move items'));
   await waitFor(() => expect(dialog).not.toBeInTheDocument());
-  expect(onMove.mock.calls).toEqual([[1, 2], [2, 2], [2, 2]]);
+  expect(onMove.mock.calls).toEqual([[[1, 2], 2], [[2], 2]]);
+});
+
+it('distinguishes the real Unassigned Items destination from clearing the category', async () => {
+  const user = userEvent.setup();
+  const { onMove } = show();
+  const selectFirst = async () => {
+    await user.click(screen.getByRole('checkbox', { name: 'Select Item 1' }));
+    await user.click(button('Move selected'));
+    return screen.getByRole('combobox', { name: 'Destination category' });
+  };
+  const select = await selectFirst();
+  expect(within(select).getByRole('option', { name: 'No category' })).toHaveValue('');
+  expect(within(select).getByRole('option', { name: 'Unassigned Items' })).toHaveValue('3');
+  await user.selectOptions(select, '3');
+  await user.click(button('Move items'));
+  await user.selectOptions(await selectFirst(), '');
+  await user.click(button('Move items'));
+  expect(onMove).toHaveBeenCalledTimes(2);
+  expect(onMove).toHaveBeenNthCalledWith(1, [1], 3);
+  expect(onMove).toHaveBeenNthCalledWith(2, [1], null);
 });
 
 it('dismisses the move dialog by cancel or escape without mutating any items', async () => {
@@ -122,6 +153,6 @@ it('shows a phone list and an empty inventory state', async () => {
   expect(screen.queryByRole('table')).not.toBeInTheDocument();
   await user.click(screen.getByRole('button', { name: /Item 1/ }));
   expect(props.onSelect).toHaveBeenCalledWith(1);
-  const empty = render(<ManagerInventory {...props} items={[]} />);
+  const empty = render(<ManagerInventory {...props} moving={false} items={[]} />);
   expect(within(empty.container).getByText('No items found')).toBeVisible();
 });

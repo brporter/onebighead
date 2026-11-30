@@ -303,6 +303,8 @@ it('keeps session recovery and workspace choices readable and reachable on narro
   expect(feedback).toContain('.modal.session-change');
   expect(feedback).toContain('max-height: 90dvh');
   expect(switcher).toContain('max-height: min(32rem, 60dvh)');
+  expect(switcher).toMatch(/\.workspace-switcher__dropdown\s*\{\s*--focus-ring: 2px solid var\(--focus-color\)/);
+  expect(styles['../src/styles/App.css']).toMatch(/\.site-header\s*\{[^}]*--focus-ring: 2px solid var\(--color-primary-text\)/);
   expect(switcher).toContain('left: var(--space-md)');
   expect(switcher).toContain('right: var(--space-md)');
   expect(switcher).not.toContain('right: anchor(right)');

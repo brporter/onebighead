@@ -1,15 +1,21 @@
 import { useMemo, useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import type { Item } from '../../utils/types';
+import { getErrorMessage } from '../../utils/errorUtils';
 import { ApiError, type RequestOptions } from '../../api/transport';
 import type { ItemGateway } from '../contracts';
 import type { ResourceLoadOptions } from '../shared/useAsyncResource';
 import { ItemRecords, resolveItemRecords } from './ItemRecords';
 import { useCategoryItems } from './useCategoryItems';
 
+export interface ItemMoveResult {
+  failed: number[];
+  error: string | null;
+}
+
 export function useItems(gateway: ItemGateway, syncSuggestions: (collectionId: number) => Promise<void>) {
   const [records] = useState(() => new ItemRecords());
   const itemDetails = useSyncExternalStore(records.subscribe, records.getSnapshot);
-  const { items: categoryItems, itemsLoading, itemsError, loadCategory, loadCollection, invalidate, clearCache } = useCategoryItems(gateway, records);
+  const { items: categoryItems, itemsLoading, itemsError, loadedItemsCollectionId, loadCategory, loadCollection, invalidate, clearCache } = useCategoryItems(gateway, records);
   const items = useMemo(() => resolveItemRecords(categoryItems, itemDetails), [categoryItems, itemDetails]);
   const lifetime = useRef({ mounted: true });
   const activeSource = useRef<{ type: 'category' | 'collection' | 'item'; id: number } | null>(null);
@@ -98,14 +104,29 @@ export function useItems(gateway: ItemGateway, syncSuggestions: (collectionId: n
     return updated;
   }, [gateway, invalidateAndSync, records]);
 
-  const moveItem = useCallback(async (id: number, categoryId: number | null) => {
-    if (!lifetime.current.mounted) throw new DOMException('This item session has ended.', 'AbortError');
-    const moved = await gateway.move(id, categoryId);
-    if (!lifetime.current.mounted) return moved;
-    records.write(id, moved);
-    invalidateAndSync(moved.collectionId);
-    return moved;
-  }, [gateway, invalidateAndSync, records]);
+  const moveItems = useCallback(async (ids: number[], categoryId: number | null): Promise<ItemMoveResult> => {
+    const failed: number[] = [];
+    let error: string | null = null;
+    const changedCollections = new Set<number>();
+    for (const id of ids) {
+      if (!lifetime.current.mounted) break;
+      try {
+        const moved = await gateway.move(id, categoryId);
+        if (!lifetime.current.mounted) break;
+        records.write(id, moved);
+        changedCollections.add(moved.collectionId);
+      } catch (cause) {
+        failed.push(id);
+        error = getErrorMessage(cause, 'Unable to move selected items');
+      }
+    }
+    if (!lifetime.current.mounted) return { failed: ids, error: 'This item session has ended.' };
+    if (changedCollections.size > 0) {
+      invalidateItemCache();
+      for (const collectionId of changedCollections) void syncSuggestions(collectionId);
+    }
+    return { failed, error };
+  }, [gateway, invalidateItemCache, syncSuggestions, records]);
 
   const deleteItem = useCallback(async (id: number) => {
     const current = records.getSnapshot().get(id);
@@ -116,5 +137,5 @@ export function useItems(gateway: ItemGateway, syncSuggestions: (collectionId: n
     if (current) void syncSuggestions(current.collectionId);
   }, [gateway, invalidateItemCache, syncSuggestions, records]);
 
-  return useMemo(() => ({ items, itemDetails, itemsLoading, itemsError, loadItemsForCategory, loadItemsForCollection, loadItemById, addItem, updateItem, moveItem, deleteItem, invalidateItemCache, refreshLoadedItems }), [items, itemDetails, itemsLoading, itemsError, loadItemsForCategory, loadItemsForCollection, loadItemById, addItem, updateItem, moveItem, deleteItem, invalidateItemCache, refreshLoadedItems]);
+  return useMemo(() => ({ items, itemDetails, itemsLoading, itemsError, loadedItemsCollectionId, loadItemsForCategory, loadItemsForCollection, loadItemById, addItem, updateItem, moveItems, deleteItem, invalidateItemCache, refreshLoadedItems }), [items, itemDetails, itemsLoading, itemsError, loadedItemsCollectionId, loadItemsForCategory, loadItemsForCollection, loadItemById, addItem, updateItem, moveItems, deleteItem, invalidateItemCache, refreshLoadedItems]);
 }

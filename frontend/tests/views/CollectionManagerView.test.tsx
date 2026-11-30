@@ -51,6 +51,11 @@ function renderRoute(search = '', id = '1') {
   return render(<RouterProvider router={router} />);
 }
 
+async function updateData(values: Partial<typeof data>) {
+  Object.assign(data, values);
+  await act(async () => { await router.navigate(router.state.location.search || '.', { replace: true }); });
+}
+
 beforeEach(() => {
   vi.clearAllMocks();
   vi.mocked(bulkUpdatesApi.preview).mockResolvedValue({ affectedItemCount: 0 });
@@ -289,6 +294,78 @@ it('returns to the inventory after deleting, and supports cancelling a template 
   expect(router.state.location.search).toBe('');
 });
 
+it('blocks browser Back while moving and keeps failed items available for retry', async () => {
+  const user = userEvent.setup();
+  const move = deferred<{ failed: number[]; error: string }>();
+  vi.mocked(data.moveItems).mockReturnValueOnce(move.promise);
+  renderRoute();
+  await user.click(button('Birds'));
+  await user.click(screen.getByRole('checkbox', { name: 'Select all items on this page' }));
+  await user.click(button('Move selected'));
+  await user.click(button('Move items'));
+  expect(data.moveItems).toHaveBeenCalledWith([8, 9], null);
+  await act(async () => { await router.navigate(-1); });
+  expect(router.state.location.search).toBe('?category=3');
+  expect(button('Moving…')).toBeDisabled();
+  await act(async () => { move.resolve({ failed: [9], error: 'Could not move Shorebirds' }); });
+  expect(screen.getByRole('alert')).toHaveTextContent('Could not move Shorebirds');
+  await user.click(button('Move items'));
+  expect(data.moveItems).toHaveBeenLastCalledWith([9], null);
+  expect(screen.queryByRole('dialog', { name: 'Move selected items' })).not.toBeInTheDocument();
+  await act(async () => { await router.navigate(-1); });
+  expect(router.state.location.search).toBe('');
+});
+
+it.each([['+ Category', 'Add category'], ['Edit Birds', 'Edit category']])(
+  'keeps %s open when the category modal refreshes categories', async (trigger, title) => {
+    const user = userEvent.setup();
+    const request = deferred<void>();
+    vi.mocked(data.loadCategoriesForCollection).mockReturnValueOnce(request.promise);
+    renderRoute();
+    await user.click(button(trigger));
+    expect(data.loadCategoriesForCollection).toHaveBeenCalledWith(1, expect.objectContaining({ throwOnError: true }));
+    await updateData({ categoriesLoading: true });
+    expect(screen.getByRole('dialog', { name: title })).toBeVisible();
+    await updateData({ categoriesLoading: false });
+    await act(async () => { request.resolve(); });
+    expect(within(screen.getByRole('dialog', { name: title })).getByLabelText(/^Name/)).toBeVisible();
+  },
+);
+
+it('keeps an item draft through same-collection refreshes and offers local retries on failure', async () => {
+  const user = userEvent.setup();
+  renderRoute('?item=8');
+  await user.type(editName(), ' draft');
+  await updateData({ collectionsLoading: true, categoriesLoading: true, itemsLoading: true });
+  expect(editName()).toHaveValue(`${bird.name} draft`);
+  await updateData({
+    collectionsLoading: false, categoriesLoading: false, itemsLoading: false,
+    collectionsError: 'Collections offline', categoriesError: 'Categories offline', itemsError: 'Items offline',
+  });
+  for (const error of ['Collections offline', 'Categories offline', 'Items offline']) {
+    expect(screen.getByText(error)).toBeVisible();
+  }
+  expect(editName()).toHaveValue(`${bird.name} draft`);
+  await updateData({
+    collectionsError: null, categoriesError: null, itemsError: null,
+    collections: [{ ...collection, name: 'Field Library refreshed' }],
+    items: [{ ...bird, effectiveIsPublic: false }, otherBird, legacy],
+  });
+  expect(screen.getByRole('heading', { name: 'Field Library refreshed' })).toBeVisible();
+  expect(editName()).toHaveValue(`${bird.name} draft`);
+});
+
+it('retains an empty initialized inventory and its search during a failed refresh', async () => {
+  Object.assign(data, { items: [], loadedItemsCollectionId: 1 });
+  renderRoute('?category=all');
+  await userEvent.type(screen.getByRole('searchbox', { name: 'Search items' }), 'owl');
+  await updateData({ itemsLoading: true });
+  expect(screen.queryByText('Loading items…')).not.toBeInTheDocument();
+  await updateData({ itemsLoading: false, itemsError: 'Items offline' });
+  expect(screen.getByText('Items offline')).toBeVisible();
+  expect(screen.getByRole('searchbox', { name: 'Search items' })).toHaveValue('owl');
+});
+
 it.each([false, true])('cancels a stale property review after leaving the collection when it fails: %s', async failed => {
   const user = userEvent.setup();
   const review = deferred<{ affectedItemCount: number }>();
@@ -314,7 +391,7 @@ it.each([false, true])('cancels a stale property review after leaving the collec
 it.each([
   [{ collectionsError: 'Collections offline' }, 'Unable to load collections', 'loadCollections'],
   [{ categoriesError: 'Categories offline' }, 'Unable to load categories', 'loadCategoriesForCollection'],
-  [{ itemsError: 'Items offline' }, 'Unable to load items', 'loadItemsForCollection'],
+  [{ itemsError: 'Items offline', items: [] }, 'Unable to load items', 'loadItemsForCollection'],
 ] as const)('offers retry for %j', async (state, message, retry) => {
   Object.assign(data, state);
   renderRoute();

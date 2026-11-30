@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import type { Item } from '../../utils/types';
 import type { ItemGateway } from '../contracts';
 import { LruCache } from '../shared/LruCache';
@@ -12,6 +12,7 @@ type ListScope = 'category' | 'collection';
 export function useCategoryItems(gateway: Pick<ItemGateway, 'getAll'>, records: ItemRecords) {
   const resource = useAsyncResource<Item[]>([], 'Failed to fetch items');
   const { setData, load } = resource;
+  const [loadedItemsCollectionId, setLoadedItemsCollectionId] = useState<number | null>(null);
   const cache = useRef(new LruCache<string, CachedItems>(20));
   const lifetime = useRef({ mounted: true, request: 0, generation: 0, pending: false,
     active: null as { scope: ListScope; id: number; key: string; options?: ResourceLoadOptions } | null });
@@ -28,8 +29,12 @@ export function useCategoryItems(gateway: Pick<ItemGateway, 'getAll'>, records: 
     const current = lifetime.current;
     if (!current.mounted) return;
     const key = `${scope}:${id}`;
+    const collectionId = scope === 'collection' ? id : null;
     const cached = cache.current.get(key);
-    if (cached || current.active?.key !== key) setData(cached?.items ?? []);
+    if (cached || current.active?.key !== key) {
+      setData(cached?.items ?? []);
+      setLoadedItemsCollectionId(cached ? collectionId : null);
+    }
     current.active = { scope, id, key, options };
     current.pending = true;
     const request = ++current.request;
@@ -56,7 +61,7 @@ export function useCategoryItems(gateway: Pick<ItemGateway, 'getAll'>, records: 
             throw error;
           }
         }
-      }, options);
+      }, options, () => setLoadedItemsCollectionId(collectionId));
     } finally {
       if (request === current.request) current.pending = false;
     }
@@ -76,6 +81,6 @@ export function useCategoryItems(gateway: Pick<ItemGateway, 'getAll'>, records: 
   const loadCategory = useCallback((id: number, options?: ResourceLoadOptions) => loadList('category', id, options), [loadList]);
   const loadCollection = useCallback((id: number, options?: ResourceLoadOptions) => loadList('collection', id, options), [loadList]);
 
-  return { items: resource.data, itemsLoading: resource.loading, itemsError: resource.error,
+  return { items: resource.data, itemsLoading: resource.loading, itemsError: resource.error, loadedItemsCollectionId,
     loadCategory, loadCollection, invalidate, clearCache };
 }

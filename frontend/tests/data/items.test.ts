@@ -20,24 +20,67 @@ function setup() {
 describe('items module', () => {
   afterEach(() => vi.restoreAllMocks());
 
-  it('updates collection membership after moving and retires moves with their workspace', async () => {
-    const { result, api, sync, unmount } = setup();
-    const moved = { ...first, categoryId: 5 };
-    api.move.mockResolvedValueOnce(moved);
+  it('writes moved records immediately and revalidates only once after a partially successful batch', async () => {
+    const { result, api, sync } = setup();
+    const movedFirst = { ...first, categoryId: 5 };
+    const movedSecond = { ...second, categoryId: 5 };
+    const pending = deferred<typeof second>();
+    api.getAll.mockResolvedValueOnce(response([first, second]));
+    api.getAll.mockResolvedValueOnce(response([movedFirst, movedSecond]));
+    api.move.mockResolvedValueOnce(movedFirst).mockReturnValueOnce(pending.promise).mockRejectedValueOnce(new Error('Destination changed'));
     await act(async () => { await result.current.loadItemsForCollection(1); });
-    await act(async () => { expect(await result.current.moveItem(1, 5)).toEqual(moved); });
-    expect(api.move).toHaveBeenCalledWith(1, 5);
-    expect(api.getAll).toHaveBeenLastCalledWith({ collectionId: 1, etag: undefined }, { signal: undefined });
-    expect(sync).toHaveBeenCalledWith(1);
+    let request!: ReturnType<typeof result.current.moveItems>;
+    await act(async () => { request = result.current.moveItems([1, 2, 3], 5); });
+    expect(result.current.items).toEqual([movedFirst, second]);
+    expect(api.getAll).toHaveBeenCalledOnce();
+    expect(sync).not.toHaveBeenCalled();
+    await act(async () => {
+      pending.resolve(movedSecond);
+      await expect(request).resolves.toEqual({ failed: [3], error: 'Destination changed' });
+    });
+    expect(result.current.items).toEqual([movedFirst, movedSecond]);
+    expect(api.move.mock.calls).toEqual([[1, 5], [2, 5], [3, 5]]);
+    expect(api.getAll).toHaveBeenCalledTimes(2);
+    expect(sync).toHaveBeenCalledExactlyOnceWith(1);
+  });
+
+  it('keeps the cached list when every move fails', async () => {
+    const { result, api, sync } = setup();
+    api.move.mockRejectedValueOnce(undefined);
+    await act(async () => { await result.current.loadItemsForCollection(1); });
+    await act(async () => {
+      await expect(result.current.moveItems([1], null)).resolves.toEqual({ failed: [1], error: 'Unable to move selected items' });
+    });
+    expect(api.move).toHaveBeenCalledExactlyOnceWith(1, null);
+    expect(api.getAll).toHaveBeenCalledOnce();
+    expect(sync).not.toHaveBeenCalled();
+  });
+
+  it.each([false, true])('stops sending moves after the workspace retires, including a rejected request: %s', async reject => {
+    const { result, api, sync, unmount } = setup();
     const pending = deferred<typeof first>();
     api.move.mockReturnValueOnce(pending.promise);
-    const move = result.current.moveItem;
-    const request = move(1, null);
+    const move = result.current.moveItems;
+    const request = move([1, 2], null);
     unmount();
-    pending.resolve(first);
-    await expect(request).resolves.toEqual(first);
-    await expect(move(1, 5)).rejects.toMatchObject({ name: 'AbortError' });
-    expect(sync).toHaveBeenCalledOnce();
+    if (reject) pending.reject(new Error('Workspace closed'));
+    else pending.resolve(first);
+    await expect(request).resolves.toEqual({ failed: [1, 2], error: 'This item session has ended.' });
+    await expect(move([3], 5)).resolves.toEqual({ failed: [3], error: 'This item session has ended.' });
+    expect(api.move).toHaveBeenCalledExactlyOnceWith(1, null);
+    expect(sync).not.toHaveBeenCalled();
+  });
+
+  it('tracks an empty loaded collection through a failed refresh and clears it when switching scopes', async () => {
+    const { result, api } = setup();
+    api.getAll.mockResolvedValueOnce(response([])).mockRejectedValueOnce(new Error('Offline'));
+    await act(async () => { await result.current.loadItemsForCollection(1); });
+    expect(result.current.loadedItemsCollectionId).toBe(1);
+    await act(async () => { await result.current.loadItemsForCollection(1); });
+    expect(result.current.loadedItemsCollectionId).toBe(1);
+    expect(result.current.itemsError).toBe('Offline');
+    await act(async () => { await result.current.loadItemsForCategory(1); });
+    expect(result.current.loadedItemsCollectionId).toBeNull();
   });
   it('separates collection validators from category validators and refreshes the active collection after a write', async () => {
     const { result, api } = setup();

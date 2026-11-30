@@ -48,6 +48,7 @@
 }
 
 .workspace-switcher__dropdown {
+  --focus-ring: 2px solid var(--focus-color);
   position: fixed;
   position-anchor: --workspace-switcher;
   inset: auto;

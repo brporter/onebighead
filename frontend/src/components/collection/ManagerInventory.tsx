@@ -1,8 +1,8 @@
 import { useState } from 'react';
 import { usePublish } from '../../contexts/usePublish';
-import { getErrorMessage } from '../../utils/errorUtils';
 import type { InventoryItem, InventoryOrder, InventoryVisibility } from '../../data/items/inventoryFilters';
-import type { Category, Item } from '../../utils/types';
+import type { ItemMoveResult } from '../../data/items/useItems';
+import type { Category } from '../../utils/types';
 import { ContentState } from '../common/ContentState';
 import { ModalDialog } from '../common/ModalDialog';
 import CategorySelector from '../category/CategorySelector';
@@ -21,26 +21,26 @@ interface Props {
   onOrder: (value: InventoryOrder) => void;
   onSelect: (id: number) => void;
   onAdd: () => void;
-  onMove: (id: number, categoryId: number | null) => Promise<Item>;
+  moving: boolean;
+  onMove: (ids: number[], categoryId: number | null) => Promise<ItemMoveResult>;
 }
 
 const PAGE_SIZE = 25;
 
 export function ManagerInventory(props: Props) {
-  const { items, total, title, categories, phone, onSelect, onAdd } = props;
+  const { items, total, title, categories, phone, onSelect, onAdd, moving } = props;
   const { requestPublish, requestUnpublish } = usePublish();
   const [page, setPage] = useState(0);
   const [checked, setChecked] = useState<number[]>([]);
   const [moveOpen, setMoveOpen] = useState(false);
   const [destination, setDestination] = useState<number | null>(null);
-  const [moving, setMoving] = useState(false);
   const [moveError, setMoveError] = useState<string | null>(null);
   const selected = items.filter(item => checked.includes(item.id));
   const lastPage = Math.max(0, Math.ceil(items.length / PAGE_SIZE) - 1);
   const currentPage = Math.min(page, lastPage);
   const pageItems = items.slice(currentPage * PAGE_SIZE, (currentPage + 1) * PAGE_SIZE);
   const categoryNames = new Map(categories.map(category => [category.categoryId, category.name]));
-  const categoryName = (item: InventoryItem) => categoryNames.get(item.categoryId!) ?? 'Unassigned Items';
+  const categoryName = (item: InventoryItem) => categoryNames.get(item.categoryId!) ?? 'No category';
 
   function resetResults() {
     setPage(0);
@@ -48,18 +48,7 @@ export function ManagerInventory(props: Props) {
   }
 
   async function moveSelected() {
-    setMoving(true);
-    const failed: number[] = [];
-    let error: string | null = null;
-    for (const item of selected) {
-      try {
-        await props.onMove(item.id, destination);
-      } catch (cause) {
-        failed.push(item.id);
-        error = getErrorMessage(cause, 'Unable to move selected items');
-      }
-    }
-    setMoving(false);
+    const { failed, error } = await props.onMove(selected.map(item => item.id), destination);
     setChecked(failed);
     setMoveError(error);
     if (!failed.length) setMoveOpen(false);
@@ -121,7 +110,7 @@ export function ManagerInventory(props: Props) {
         <div className="modal__body">
           <p>{selected.length} selected</p>
           <fieldset disabled={moving}><CategorySelector categories={categories} label="Destination category"
-            nullLabel="Unassigned Items" selectedCategoryId={destination} onChange={setDestination} variant="modal" /></fieldset>
+            selectedCategoryId={destination} onChange={setDestination} variant="modal" /></fieldset>
           {moveError && <p role="alert">{moveError}</p>}
         </div>
         <div className="modal__footer">

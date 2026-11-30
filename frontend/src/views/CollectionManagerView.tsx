@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type ComponentProps } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type ComponentProps, type ReactNode } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { bulkUpdatesApi } from '../api/bulkUpdates';
 import { itemsApi } from '../api/items';
@@ -45,27 +45,35 @@ function ManagerRoute({ id }: { id: number }) {
   const categories = useCategoriesData();
   const { loadPropertySuggestions } = useSuggestionsData();
   const route = useCollectionRoute(id, { ...collections, ...categories, loadPropertySuggestions });
-
-  if (collections.collectionsError) return <ContentState kind="error" title="Unable to load collections"
+  const [initialized, setInitialized] = useState(false);
+  const collectionError = collections.collectionsError && <ContentState kind="error" title="Unable to load collections"
     action={<button type="button" onClick={() => void collections.loadCollections()}>Try again</button>}>{collections.collectionsError}</ContentState>;
-  if (collections.collectionsLoading) return <ContentState kind="loading" title="Loading collection…" />;
-  if (!route.collection) return <ContentState kind="error" title="Collection not found" action={allCollections} />;
-  if (categories.categoriesError) return <ContentState kind="error" title="Unable to load categories"
+  const categoryError = categories.categoriesError && <ContentState kind="error" title="Unable to load categories"
     action={<button type="button" onClick={() => void categories.loadCategoriesForCollection(id)}>Try again</button>}>{categories.categoriesError}</ContentState>;
-  if (route.categoriesPending) return <ContentState kind="loading" title="Loading categories…" />;
+
+  if (!initialized && collectionError) return collectionError;
+  if (!initialized && collections.collectionsLoading) return <ContentState kind="loading" title="Loading collection…" />;
+  if (!route.collection) return <ContentState kind="error" title="Collection not found" action={allCollections} />;
+  if (!initialized) {
+    if (categoryError) return categoryError;
+    if (route.categoriesPending) return <ContentState kind="loading" title="Loading categories…" />;
+    setInitialized(true);
+  }
 
   return <CollectionManager collection={route.collection} categories={route.categories}
-    showAllCollections={collections.collections.length > 1} reorder={categories.reorderCategories} />;
+    showAllCollections={collections.collections.length > 1} reorder={categories.reorderCategories}
+    refreshErrors={<>{collectionError}{categoryError}</>} />;
 }
 
-function CollectionManager({ collection, categories, showAllCollections, reorder }: {
+function CollectionManager({ collection, categories, showAllCollections, reorder, refreshErrors }: {
   collection: Collection;
   categories: Category[];
   showAllCollections: boolean;
   reorder: ReturnType<typeof useCategoriesData>['reorderCategories'];
+  refreshErrors: ReactNode;
 }) {
   const { collectionId, workspaceId } = collection;
-  const { items, itemsLoading, itemsError, loadItemsForCollection, addItem, updateItem, moveItem, deleteItem } = useItemsData();
+  const { items, itemsLoading, itemsError, loadedItemsCollectionId, loadItemsForCollection, addItem, updateItem, moveItems, deleteItem } = useItemsData();
   const { requestPublish, requestUnpublish } = usePublish();
   const viewport = useManagerViewport();
   const phone = viewport === 'phone';
@@ -87,11 +95,12 @@ function CollectionManager({ collection, categories, showAllCollections, reorder
   }>({ category: categoryParam, ...defaultFilters });
   const filters = savedFilters.category === categoryParam ? savedFilters : defaultFilters;
   const [status, reportStatus] = useState({ dirty: false, pending: false });
+  const [moving, setMoving] = useState(false);
   const [offer, setOffer] = useState<ItemPropertyChangeOffer | null>(null);
   const [previewError, setPreviewError] = useState<string | null>(null);
   const preview = useRef<AbortController | null>(null);
   const categoryAction = useAsyncAction();
-  const completeNavigation = useUnsavedNavigation(status.dirty, status.pending);
+  const completeNavigation = useUnsavedNavigation(status.dirty, status.pending || moving);
 
   const refresh = useCallback((signal?: AbortSignal) => {
     void loadItemsForCollection(collectionId, { signal });
@@ -105,6 +114,9 @@ function CollectionManager({ collection, categories, showAllCollections, reorder
   const bulk = useCollectionBulkUpdate(collectionId, bulkUpdatesApi, refresh);
 
   const collectionItems = items.filter(isInventoryItem).filter(item => item.collectionId === collectionId && item.workspaceId === workspaceId);
+  const inventoryReady = loadedItemsCollectionId === collectionId || collectionItems.length > 0 || creating;
+  const itemLoadError = itemsError && <ContentState kind="error" title="Unable to load items"
+    action={<button type="button" onClick={() => refresh()}>Try again</button>}>{itemsError}</ContentState>;
   const hierarchy = useMemo(() => new CategoryHierarchy(categories), [categories]);
   const descendants = hierarchy.descendantIds(categoryId);
   const scoped = categoryId === null ? collectionItems : collectionItems.filter(item => item.categoryId === null
@@ -161,6 +173,15 @@ function CollectionManager({ collection, categories, showAllCollections, reorder
     leaveAfterSave();
   }
 
+  async function moveSelection(ids: number[], destination: number | null) {
+    setMoving(true);
+    try {
+      return await moveItems(ids, destination);
+    } finally {
+      setMoving(false);
+    }
+  }
+
   const categoryNavigation = <ManagerCategories categories={categories} selected={categoryId} phone={phone}
     busy={categoryAction.pending} onSelect={selectCategory} onEdit={setCategoryEditor}
     onReorder={updates => void categoryAction.run(() => reorder(updates), 'Unable to reorder categories')} />;
@@ -169,7 +190,7 @@ function CollectionManager({ collection, categories, showAllCollections, reorder
     onSearch={search => setFilters({ ...filters, category: categoryParam, search })}
     onVisibility={visibility => setFilters({ ...filters, category: categoryParam, visibility })}
     onOrder={order => setFilters({ ...filters, category: categoryParam, order })} onSelect={openItem} onAdd={() => openItem('new')}
-    onMove={moveItem} />;
+    moving={moving} onMove={moveSelection} />;
 
   return <div className="collection-manager" data-viewport={viewport} data-categories-collapsed={categoryCollapsed}>
     <CollectionHeader collection={collection} showAllCollections={showAllCollections}
@@ -180,6 +201,7 @@ function CollectionManager({ collection, categories, showAllCollections, reorder
       {!phone && <ManagerPane name="Categories" className="collection-manager__category-pane" collapsed={categoryCollapsed}
         onToggle={() => collapseCategories(value => !value)}>{categoryNavigation}</ManagerPane>}
       <main className="collection-manager__main">
+        {refreshErrors}
         <BulkUpdateStatus job={bulk.job} error={bulk.error} onRetry={bulk.retry} />
         {categoryAction.error && <p role="alert">{categoryAction.error}</p>}
         {previewError && <ContentState kind="error" title="Item saved; related items could not be checked">{previewError}</ContentState>}
@@ -192,9 +214,9 @@ function CollectionManager({ collection, categories, showAllCollections, reorder
             {editing && <div className="collection-manager__toolbar">
               <button type="button" onClick={backToInventory}>{phone ? '← Inventory' : '← Full inventory'}</button>
             </div>}
-            {itemsError ? <ContentState kind="error" title="Unable to load items"
-              action={<button type="button" onClick={() => refresh()}>Try again</button>}>{itemsError}</ContentState> :
-              itemsLoading && collectionItems.length === 0 && !creating ?
+            {inventoryReady && itemLoadError}
+            {!inventoryReady && itemLoadError ? itemLoadError :
+              !inventoryReady && itemsLoading ?
                 <ContentState kind="loading" title="Loading items…" /> :
               !editing ? inventory :
               <div className="collection-manager__editor-layout" data-inventory-collapsed={inventoryCollapsed}>
