@@ -6,7 +6,7 @@ function SetupView() {
   const navigate = useNavigate();
 
   const handleComplete = (collectionId: number) => {
-    navigate(`/collections/${collectionId}`);
+    navigate(`/collections/${collectionId}/manage`);
   };
 
   return (

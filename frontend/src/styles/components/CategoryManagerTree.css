@@ -23,5 +23,5 @@
 .catTree__rootDropZone { min-height: 44px; display: grid; place-items: center; margin-top: var(--space-sm); padding: var(--space-sm); border: 1px dashed var(--color-border-strong); border-radius: var(--radius-md); color: var(--color-text-secondary); font-size: .85rem; }
 .catTree__rootDropZone--over { border-color: var(--color-accent); background: var(--color-accent-subtle); }
 .catTree .drag-handle { flex: 0 0 44px; min-width: 44px; min-height: 44px; touch-action: none; }
-.catTree__edit:focus-visible, .catTree__addBtn:focus-visible, .catTree .drag-handle:focus-visible { outline: 2px solid var(--color-text); outline-offset: 2px; }
+.catTree__edit:focus-visible, .catTree__addBtn:focus-visible, .catTree .drag-handle:focus-visible { outline: var(--focus-ring); outline-offset: var(--focus-offset); }
 .catTree button:disabled, .catTree [aria-disabled='true'] { opacity: .6; cursor: default; }

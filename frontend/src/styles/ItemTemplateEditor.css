@@ -84,7 +84,6 @@
 }
 
 .template-editor__filterSelect:focus {
-  outline: none;
   border-color: var(--color-primary);
   box-shadow: 0 0 0 2px var(--color-primary-subtle);
 }
@@ -124,4 +123,4 @@
 }
 
 .template-editor__addBtn:disabled { opacity: 0.6; cursor: wait; }
-.template-editor__addBtn:focus-visible { outline: 2px solid var(--color-primary); outline-offset: 3px; }
+.template-editor__addBtn:focus-visible { outline: var(--focus-ring); outline-offset: var(--focus-offset); }

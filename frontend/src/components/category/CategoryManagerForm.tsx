@@ -11,6 +11,7 @@ interface CategoryManagerFormProps {
   collectionId: number;
   isNew: boolean;
   initialName?: string;
+  initialParentId?: number | null;
   onSave: (updates: CategoryDraft) => void;
   disabled?: boolean;
   onBack: () => void;
@@ -31,6 +32,7 @@ function CategoryForm({
   collectionId,
   isNew,
   initialName = '',
+  initialParentId = null,
   onSave,
   onBack,
   onPublish,
@@ -43,7 +45,7 @@ function CategoryForm({
   const [baseline] = useState(category);
   const [name, setName] = useState(isNew ? initialName : category?.name ?? '');
   const [description, setDescription] = useState(isNew ? '' : category?.description ?? '');
-  const [parentCategoryId, setParentCategoryId] = useState<number | null>(isNew ? null : category?.parentCategoryId ?? null);
+  const [parentCategoryId, setParentCategoryId] = useState<number | null>(isNew ? initialParentId : category?.parentCategoryId ?? null);
   const [itemTemplateIds, setItemTemplateIds] = useState<number[]>(isNew ? [] : category?.itemTemplateIds ?? []);
   const [error, setError] = useState<string | null>(null);
 
@@ -52,7 +54,7 @@ function CategoryForm({
 
   // Track whether form has unsaved changes
   const hasChanges = isNew
-    ? name.trim() !== '' || description.trim() !== '' || parentCategoryId !== null || itemTemplateIds.length > 0
+    ? name.trim() !== '' || description.trim() !== '' || parentCategoryId !== initialParentId || itemTemplateIds.length > 0
     : baseline
       ? name !== baseline.name || description !== baseline.description || parentCategoryId !== baseline.parentCategoryId || JSON.stringify(itemTemplateIds) !== JSON.stringify(baseline.itemTemplateIds)
       : false;

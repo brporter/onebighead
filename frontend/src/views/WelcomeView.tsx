@@ -17,7 +17,7 @@ function WelcomeSession() {
   const completeNavigation = useUnsavedNavigation(status.dirty, status.pending);
 
   const handleComplete = (collectionId: number | null) => {
-    completeNavigation(() => { void navigate(collectionId === null ? '/collections' : `/collections/${collectionId}`); });
+    completeNavigation(() => { void navigate(collectionId === null ? '/collections' : `/collections/${collectionId}/manage`); });
   };
 
   const handleSkip = () => {

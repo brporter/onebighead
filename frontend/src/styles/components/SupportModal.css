@@ -95,7 +95,7 @@
 .support-modal__button--secondary:hover:not(:disabled) { background: var(--color-surface-alt); }
 .support-modal__button:disabled, .support-modal__close:disabled, .support-modal__fields:disabled { opacity: 0.6; cursor: not-allowed; }
 .support-modal__input:focus-visible, .support-modal__textarea:focus-visible,
-.support-modal__button:focus-visible, .support-modal__close:focus-visible { outline: 2px solid var(--color-primary); outline-offset: 3px; }
+.support-modal__button:focus-visible, .support-modal__close:focus-visible { outline: var(--focus-ring); outline-offset: var(--focus-offset); }
 .support-modal__error { margin: var(--space-md) var(--space-lg) 0; padding: var(--space-md); background: var(--color-danger-bg); color: var(--color-danger); border-radius: var(--radius-md); overflow-wrap: anywhere; }
 .support-modal__success { padding: var(--space-xl); text-align: center; overflow-y: auto; }
 .support-modal__success-icon { color: var(--color-success); font-size: 3rem; }

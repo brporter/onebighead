@@ -11,7 +11,7 @@
 .categoryManager :is(h2, h3, p) { overflow-wrap: anywhere; }
 .category-manager-form .content-state { min-height: 0; padding: var(--space-md); }
 .category-manager-form__fields { border: 0; margin: 0; padding: 0; min-width: 0; }
-.categoryManager button:focus-visible { outline: 2px solid var(--color-accent); outline-offset: 3px; }
+.categoryManager button:focus-visible { outline: var(--focus-ring); outline-offset: var(--focus-offset); }
 /* ==========================================================================
    Category Manager Form
    ========================================================================== */

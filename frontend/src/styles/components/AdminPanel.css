@@ -1,6 +1,6 @@
 .admin-panel {
   min-width: 0;
-  padding: clamp(1rem, 3vw, 2rem);
+  padding: var(--page-gutter);
   border: 1px solid var(--color-border);
   border-radius: var(--radius-lg);
   background: var(--color-surface);
@@ -39,11 +39,11 @@
 .admin-panel__button--danger { color: var(--color-danger); border-color: var(--color-danger-border); }
 .admin-panel__button--danger:hover:not(:disabled) { background: var(--color-danger-bg); }
 .admin-panel__button:disabled { opacity: 0.6; cursor: wait; }
-.admin-panel__button:focus-visible, .admin-panel__table-scroll:focus-visible { outline: 2px solid var(--color-primary); outline-offset: 3px; }
+.admin-panel__button:focus-visible, .admin-panel__table-scroll:focus-visible { outline: var(--focus-ring); outline-offset: var(--focus-offset); }
 
 .admin-panel__search { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-sm); margin-block: var(--space-lg); }
 .admin-panel__search input { flex: 1 1 15rem; min-width: 0; min-height: 44px; padding: var(--space-sm) var(--space-md); border: 1px solid var(--color-border-strong); border-radius: var(--radius-md); color: var(--color-text); background: var(--color-bg); font: inherit; }
-.admin-panel__search input:focus-visible { outline: 2px solid var(--color-primary); outline-offset: 2px; }
+.admin-panel__search input:focus-visible { outline: var(--focus-ring); outline-offset: var(--focus-offset); }
 .admin-panel__search label { color: var(--color-text-secondary); }
 
 @media (max-width: 600px) {

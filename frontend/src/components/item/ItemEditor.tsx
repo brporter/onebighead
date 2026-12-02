@@ -20,6 +20,7 @@ interface ItemEditorProps {
   onDelete?: ((id: number) => void | Promise<void>) | null;
   initialProperties?: ItemProperty[];
   onStatusChange?: EditorStatusListener;
+  inline?: boolean;
 }
 
 function ItemEditor(props: ItemEditorProps) {
@@ -36,6 +37,7 @@ function ItemEditorForm({
   onDelete,
   initialProperties,
   onStatusChange,
+  inline = false,
 }: ItemEditorProps) {
   const [original] = useState<ItemDraft>(() => createItemDraft(item ?? {
       ...createEmptyItem(null, collection!.collectionId, collection!.workspaceId),
@@ -66,8 +68,24 @@ function ItemEditorForm({
     }
   }
 
+  const classification = <CategorySelector
+    categories={categories}
+    selectedCategoryId={formData.categoryId}
+    onChange={(categoryId) => handleFieldChange('categoryId', categoryId)}
+  />;
+  const properties = <PropertyEditor
+    properties={formData.properties}
+    onChange={(props) => handleFieldChange('properties', props)}
+    actionAtTop={inline}
+  />;
+  const nameField = <div className="detail__field">
+    <label htmlFor="item-name" className="detail__label">Name</label>
+    <input id="item-name" type="text" className="detail__input" value={formData.name}
+      onChange={(e) => handleFieldChange('name', e.target.value)} placeholder="Item name" required autoComplete="off" />
+  </div>;
+
   return (
-    <section className="detail detail--editing">
+    <section className={inline ? 'detail detail--editing detail--inline' : 'detail detail--editing'}>
       <form className="detail__form" aria-busy={pending} onSubmit={(e) => {
         e.preventDefault();
         if (!pending && formData.name.trim()) void action.run(() => onSave(itemFromDraft(formData)), 'Unable to save item');
@@ -80,19 +98,11 @@ function ItemEditorForm({
           </h2>
         </div>
 
-        <div className="detail__field">
-          <label htmlFor="item-name" className="detail__label">Name</label>
-          <input
-            id="item-name"
-            type="text"
-            className="detail__input"
-            value={formData.name}
-            onChange={(e) => handleFieldChange('name', e.target.value)}
-            placeholder="Item name"
-            required
-            autoComplete="off"
-          />
-        </div>
+        {inline ? <div className="item-editor__basics">
+          {nameField}{classification}
+          {!isNew && <p className="item-editor__visibility">Visibility · {item!.effectiveIsPublic ? 'Public' : 'Private'}</p>}
+        </div> : nameField}
+        {inline && properties}
 
         <div className="detail__field">
           <label htmlFor="item-summary" className="detail__label">Summary</label>
@@ -118,16 +128,8 @@ function ItemEditorForm({
           />
         </div>
 
-        <CategorySelector
-          categories={categories}
-          selectedCategoryId={formData.categoryId}
-          onChange={(categoryId) => handleFieldChange('categoryId', categoryId)}
-        />
-
-        <PropertyEditor
-          properties={formData.properties}
-          onChange={(props) => handleFieldChange('properties', props)}
-        />
+        {!inline && classification}
+        {!inline && properties}
 
         <ImageEditor
           images={formData.images}

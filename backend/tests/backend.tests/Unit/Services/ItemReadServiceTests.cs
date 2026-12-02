@@ -99,6 +99,30 @@ public class ItemReadServiceTests
     }
 
     [Fact]
+    public async Task CollectionInventory_OrdersItemsAndProjectsVisibilityIncludingUnassignedItems()
+    {
+        _collections.Setup(repo => repo.GetByIdAsync(20, 1)).ReturnsAsync(new Collection
+            { Id = 20, WorkspaceId = 1, Visibility = Visibility.Public });
+        var privateCategory = Category(2, 20);
+        privateCategory.Visibility = Visibility.Private;
+        _categories.Setup(repo => repo.GetByCollectionAsync(20, 1)).ReturnsAsync([privateCategory]);
+        _items.Setup(repo => repo.GetByCollectionAsync(20, 1)).ReturnsAsync([Item(2, 20, 2), Item(1, 20)]);
+
+        var result = Assert.IsAssignableFrom<IReadOnlyList<Item>>(await Service.GetCollectionAsync(1, 20));
+
+        Assert.Equal(new int?[] { 1, 2 }, result.Select(item => item.Id));
+        Assert.Equal(new[] { true, false }, result.Select(item => item.EffectiveIsPublic));
+    }
+
+    [Fact]
+    public async Task CollectionInventory_MissingOrForeignCollectionDoesNotReadItems()
+    {
+        Assert.Null(await Service.GetCollectionAsync(1, 99));
+        _items.VerifyNoOtherCalls();
+        _categories.VerifyNoOtherCalls();
+    }
+
+    [Fact]
     public async Task Detail_MissingCollectionClearsStaleVisibility()
     {
         var item = Item(10, 20);

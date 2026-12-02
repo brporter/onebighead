@@ -50,7 +50,7 @@ describe('SetupView', () => {
 
     await user.click(screen.getByText('Complete Collection Setup'));
 
-    expect(mockNavigate).toHaveBeenCalledWith('/collections/456');
+    expect(mockNavigate).toHaveBeenCalledWith('/collections/456/manage');
   });
 
   describe('snapshots', () => {

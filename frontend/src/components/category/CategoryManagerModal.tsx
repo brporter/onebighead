@@ -7,16 +7,24 @@ import { ContentState } from '../common/ContentState';
 import CategoryManagerTree from './CategoryManagerTree';
 import CategoryManagerForm from './CategoryManagerForm';
 import QuickCreatePopover from './QuickCreatePopover';
+import type { Category } from '../../utils/types';
 import './CategoryManagerModal.css';
 
-interface CategoryManagerModalProps { collectionId: number; isOpen: boolean; onClose: () => void }
-
-export default function CategoryManagerModal({ collectionId, isOpen, onClose }: CategoryManagerModalProps) {
-  return isOpen ? <CategoryManagerSession key={collectionId} collectionId={collectionId} onClose={onClose} /> : null;
+interface CategoryManagerModalProps {
+  collectionId: number;
+  isOpen: boolean;
+  onClose: () => void;
+  initialCategory?: Category | null;
+  initialParentId?: number | null;
 }
 
-function CategoryManagerSession({ collectionId, onClose }: Omit<CategoryManagerModalProps, 'isOpen'>) {
-  const manager = useCategoryManager(collectionId, useCategoriesData(), onClose);
+export default function CategoryManagerModal({ isOpen, ...props }: CategoryManagerModalProps) {
+  return isOpen ? <CategoryManagerSession key={props.collectionId} {...props} /> : null;
+}
+
+function CategoryManagerSession({ collectionId, onClose, initialCategory, initialParentId }: Omit<CategoryManagerModalProps, 'isOpen'>) {
+  const manager = useCategoryManager(collectionId, useCategoriesData(), onClose, initialCategory);
+  const title = initialCategory === undefined ? 'Category Manager' : initialCategory === null ? 'Add category' : 'Edit category';
   const { requestPublish, requestUnpublish } = usePublish();
   const formId = useId();
   const [deleting, setDeleting] = useState(false);
@@ -29,10 +37,10 @@ function CategoryManagerSession({ collectionId, onClose }: Omit<CategoryManagerM
     void manager.execute({ type: 'delete', categoryId: selected!.categoryId });
   };
 
-  return <ModalDialog onClose={close} className="modal-dialog--wide" label="Category Manager">
+  return <ModalDialog onClose={close} className="modal-dialog--wide" label={title}>
     <div className="modal modal--wide categoryManager">
       <div className="modal__header">
-        <h2 className="modal__title">Category Manager</h2>
+        <h2 className="modal__title">{title}</h2>
         <button type="button" className="modal__close" onClick={close} disabled={manager.pending} aria-label="Close">&times;</button>
       </div>
       <div key={manager.editor.type} className="categoryManager__body" aria-busy={manager.pending}>
@@ -55,7 +63,8 @@ function CategoryManagerSession({ collectionId, onClose }: Omit<CategoryManagerM
             <QuickCreatePopover isVisible disabled={manager.locked} onSave={name => void manager.execute({ type: 'quick-create', name })}
               onMoreDetails={name => manager.openForm(null, name)} onCancel={back} onHasChanges={manager.setDirty} />
           </> : <CategoryManagerForm category={selected ?? null} categories={manager.categories} collectionId={collectionId}
-            isNew={!form!.category} initialName={form!.initialName} onSave={draft => void manager.execute({ type: 'save', categoryId: form!.category?.categoryId ?? null, draft })}
+            isNew={!form!.category} initialName={form!.initialName} initialParentId={initialParentId}
+            onSave={draft => void manager.execute({ type: 'save', categoryId: form!.category?.categoryId ?? null, draft })}
             onBack={back} onHasChanges={manager.setDirty} formId={formId} disabled={manager.locked}
             onPublish={category => requestPublish([{ type: 'category', id: category.categoryId }])}
             onUnpublish={category => requestUnpublish([{ type: 'category', id: category.categoryId }])} />}

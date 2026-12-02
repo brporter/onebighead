@@ -31,7 +31,7 @@ function CollectionView() {
 
     // Auto-navigate to single collection
     if (!collectionsLoading && collections.length === 1) {
-      navigate(`/collections/${collections[0].collectionId}`, { replace: true });
+      navigate(`/collections/${collections[0].collectionId}/manage`, { replace: true });
     }
   }, [collections, collectionsLoading, collectionsError, navigate]);
 
@@ -51,7 +51,7 @@ function CollectionView() {
   return (
     <CollectionList
       collections={collections}
-      onSelect={(collection) => navigate(`/collections/${collection.collectionId}`)}
+      onSelect={(collection) => navigate(`/collections/${collection.collectionId}/manage`)}
     />
   );
 }

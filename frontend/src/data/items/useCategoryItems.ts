@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import type { Item } from '../../utils/types';
 import type { ItemGateway } from '../contracts';
 import { LruCache } from '../shared/LruCache';
@@ -6,14 +6,17 @@ import { useAsyncResource, type ResourceLoadOptions } from '../shared/useAsyncRe
 import type { ItemRecords } from './ItemRecords';
 
 interface CachedItems { items: Item[]; etag: string | null }
+type ListScope = 'category' | 'collection';
+interface ActiveList { scope: ListScope; id: number; key: string; signal?: AbortSignal }
 
 /** Category membership comes from list reads; individual records never add list members. */
 export function useCategoryItems(gateway: Pick<ItemGateway, 'getAll'>, records: ItemRecords) {
   const resource = useAsyncResource<Item[]>([], 'Failed to fetch items');
   const { setData, load } = resource;
-  const cache = useRef(new LruCache<number, CachedItems>(20));
-  const lifetime = useRef({ mounted: true, request: 0, generation: 0, pending: false,
-    active: null as { id: number; options?: ResourceLoadOptions } | null });
+  const [loadedItemsCollectionId, setLoadedItemsCollectionId] = useState<number | null>(null);
+  const cache = useRef(new LruCache<string, CachedItems>(20));
+  const lifetime = useRef({ mounted: true, request: 0, generation: 0,
+    pending: null as { revalidateOnAbort: boolean } | null, active: null as ActiveList | null });
 
   useEffect(() => {
     const current = lifetime.current;
@@ -23,13 +26,13 @@ export function useCategoryItems(gateway: Pick<ItemGateway, 'getAll'>, records: 
 
   const clearCache = useCallback(() => { cache.current.clear(); }, []);
 
-  const loadCategory = useCallback(async (id: number, options?: ResourceLoadOptions) => {
+  const readList = useCallback(async function readList(list: ActiveList, options?: ResourceLoadOptions) {
     const current = lifetime.current;
     if (!current.mounted) return;
-    const cached = cache.current.get(id);
-    if (cached || current.active?.id !== id) setData(cached?.items ?? []);
-    current.active = { id, options };
-    current.pending = true;
+    const { scope, id, key, signal } = list;
+    const collectionId = scope === 'collection' ? id : null;
+    const pending = { revalidateOnAbort: false };
+    current.pending = pending;
     const request = ++current.request;
     try {
       await load(async () => {
@@ -37,15 +40,16 @@ export function useCategoryItems(gateway: Pick<ItemGateway, 'getAll'>, records: 
         for (;;) {
           const generation = current.generation;
           const revision = records.beginRead();
-          const existing = cache.current.get(id);
+          const existing = cache.current.get(key);
           try {
-            const result = await gateway.getAll({ categoryId: id, includeDescendants: true, etag: existing?.etag ?? undefined }, options);
+            const filter = scope === 'category' ? { categoryId: id, includeDescendants: true } : { collectionId: id };
+            const result = await gateway.getAll({ ...filter, etag: existing?.etag ?? undefined }, options);
             options?.signal?.throwIfAborted();
             if (!current.mounted || request !== current.request) return [];
             if (generation !== current.generation) continue;
             if (result.notModified && !existing) throw new Error('Received unchanged items without a cached response');
             const next = result.notModified ? existing! : result;
-            cache.current.set(id, next);
+            cache.current.set(key, next);
             if (!result.notModified) records.accept(next.items.map(item => [item.id!, item]), revision);
             return next.items;
           } catch (error) {
@@ -53,11 +57,40 @@ export function useCategoryItems(gateway: Pick<ItemGateway, 'getAll'>, records: 
             throw error;
           }
         }
-      }, options);
+      }, options, () => setLoadedItemsCollectionId(collectionId));
     } finally {
-      if (request === current.request) current.pending = false;
+      if (request === current.request) {
+        current.pending = null;
+        // A cancelled refresh cannot satisfy a write that invalidated its read.
+        if (pending.revalidateOnAbort && options?.signal?.aborted && !signal?.aborted) {
+          void readList(list, { signal });
+        }
+      }
     }
-  }, [gateway, records, load, setData]);
+  }, [gateway, records, load]);
+
+  const openList = useCallback(async (scope: ListScope, id: number, options?: ResourceLoadOptions) => {
+    const current = lifetime.current;
+    if (!current.mounted) return;
+    const key = `${scope}:${id}`;
+    const cached = cache.current.get(key);
+    if (cached || current.active?.key !== key) {
+      setData(cached?.items ?? []);
+      setLoadedItemsCollectionId(cached && scope === 'collection' ? id : null);
+    }
+    const list = { scope, id, key, signal: options?.signal };
+    current.active = list;
+    await readList(list, options);
+  }, [readList, setData]);
+
+  const refreshList = useCallback(async (options: ResourceLoadOptions) => {
+    const list = lifetime.current.active;
+    if (!list) return;
+    const routeSignal = list.signal;
+    if (!routeSignal) return readList(list, options);
+    const signal = options.signal ? AbortSignal.any([routeSignal, options.signal]) : routeSignal;
+    await readList(list, { ...options, signal });
+  }, [readList]);
 
   const invalidate = useCallback((revalidate: boolean) => {
     const current = lifetime.current;
@@ -65,11 +98,15 @@ export function useCategoryItems(gateway: Pick<ItemGateway, 'getAll'>, records: 
     clearCache();
     current.generation++;
     const active = current.active;
-    if (revalidate && active && !current.pending && !active.options?.signal?.aborted) {
-      void loadCategory(active.id, { signal: active.options?.signal });
+    if (revalidate && active && !active.signal?.aborted) {
+      if (current.pending) current.pending.revalidateOnAbort = true;
+      else void readList(active, { signal: active.signal });
     }
-  }, [clearCache, loadCategory]);
+  }, [clearCache, readList]);
 
-  return { items: resource.data, itemsLoading: resource.loading, itemsError: resource.error,
-    loadCategory, invalidate, clearCache };
+  const loadCategory = useCallback((id: number, options?: ResourceLoadOptions) => openList('category', id, options), [openList]);
+  const loadCollection = useCallback((id: number, options?: ResourceLoadOptions) => openList('collection', id, options), [openList]);
+
+  return { items: resource.data, itemsLoading: resource.loading, itemsError: resource.error, loadedItemsCollectionId,
+    loadCategory, loadCollection, refreshList, invalidate, clearCache };
 }

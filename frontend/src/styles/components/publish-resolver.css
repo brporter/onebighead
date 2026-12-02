@@ -46,7 +46,7 @@
   cursor: pointer;
 }
 .publish-resolver__acknowledgment input { flex: 0 0 auto; margin-top: 0.25em; }
-.publish-resolver__acknowledgment:focus-within { outline: 2px solid var(--color-accent); outline-offset: 2px; }
+.publish-resolver__acknowledgment:focus-within { outline: var(--focus-ring); outline-offset: var(--focus-offset); }
 .publish-resolver__impact { margin: 0 0 var(--space-sm); color: var(--color-text-secondary); line-height: 1.6; }
 .publish-resolver__footer { flex-wrap: wrap; }
 .publish-resolver__footer button { min-height: 44px; }

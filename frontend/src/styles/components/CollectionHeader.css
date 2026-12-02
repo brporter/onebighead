@@ -4,6 +4,6 @@
 .collection-header__title { margin: 0; min-width: 0; font-family: 'Fraunces', serif; font-size: clamp(1.6rem, 3vw, 2.3rem); overflow-wrap: anywhere; }
 .collection-header__title a { color: inherit; text-decoration: none; }
 .collection-header a:hover { text-decoration: underline; }
-.collection-header a:focus-visible { outline: 3px solid var(--color-accent); outline-offset: 4px; }
+.collection-header a:focus-visible { outline: var(--focus-ring); outline-offset: var(--focus-offset); }
 .collection-header__description { max-width: 65ch; margin: var(--space-sm) 0 0; color: var(--color-text-secondary); overflow-wrap: anywhere; }
 .collection-header__actions { display: flex; align-items: center; flex-wrap: wrap; gap: var(--space-sm); }

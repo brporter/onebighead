@@ -55,7 +55,7 @@
 
 .system-admin__section-button:hover { background: var(--color-surface-alt); }
 .system-admin__section-button[aria-pressed="true"] { background: var(--color-primary); color: var(--color-primary-text); }
-.system-admin__section-button:focus-visible { outline: 2px solid var(--color-primary); outline-offset: 3px; }
+.system-admin__section-button:focus-visible { outline: var(--focus-ring); outline-offset: var(--focus-offset); }
 .system-admin__section-button:disabled { opacity: 0.6; cursor: wait; }
 .system-admin__content { max-width: 1400px; margin: 0 auto; padding: clamp(1rem, 4vw, 3rem); }
 

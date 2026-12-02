@@ -55,5 +55,5 @@
 .workspace-edit-modal .modal__input { min-width: 0; }
 .workspace-edit-modal :is(.modal__input, button) { min-height: 44px; }
 .workspace-edit-modal .modal__close { min-width: 44px; flex-shrink: 0; }
-.workspace-edit-modal button:focus-visible { outline: 2px solid var(--color-accent); outline-offset: 2px; }
+.workspace-edit-modal button:focus-visible { outline: var(--focus-ring); outline-offset: var(--focus-offset); }
 .workspace-edit-modal button:disabled { cursor: not-allowed; opacity: 0.6; }

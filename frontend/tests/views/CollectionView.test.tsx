@@ -107,7 +107,7 @@ describe('CollectionView', () => {
 
     await user.click(screen.getByText('Collection One'));
 
-    expect(mockNavigate).toHaveBeenCalledWith('/collections/1');
+    expect(mockNavigate).toHaveBeenCalledWith('/collections/1/manage');
   });
 
   it('should auto-navigate when only one collection exists', async () => {
@@ -119,7 +119,7 @@ describe('CollectionView', () => {
     renderWithRouter();
 
     await waitFor(() => {
-      expect(mockNavigate).toHaveBeenCalledWith('/collections/1', { replace: true });
+      expect(mockNavigate).toHaveBeenCalledWith('/collections/1/manage', { replace: true });
     });
   });
 

@@ -8,6 +8,16 @@ interface ItemDetailsPort {
   loadItemById: (id: number, options?: RequestOptions) => Promise<Item | null>;
 }
 
+export function useRecordItemView(viewedId: number | null, recordView: (id: number) => Promise<void>) {
+  const lastViewedId = useRef<number | null>(null);
+  useEffect(() => {
+    if (viewedId !== null && viewedId !== lastViewedId.current) {
+      lastViewedId.current = viewedId;
+      void recordView(viewedId).catch(() => {});
+    }
+  }, [viewedId, recordView]);
+}
+
 export function useItemDetails(collectionId: number, itemId: number, data: ItemDetailsPort, recordView: (id: number) => Promise<void>) {
   const { itemDetails, loadItemById } = data;
   const fetchItem = useCallback(async (signal: AbortSignal) => {
@@ -17,15 +27,7 @@ export function useItemDetails(collectionId: number, itemId: number, data: ItemD
   const resource = useAsyncData(fetchItem);
   const result = itemDetails.get(itemId);
   const item = result?.collectionId === collectionId && result.id === itemId ? result : null;
-  const viewedId = item?.id ?? null;
-  const lastViewedId = useRef<number | null>(null);
-
-  useEffect(() => {
-    if (viewedId !== null && viewedId !== lastViewedId.current) {
-      lastViewedId.current = viewedId;
-      void recordView(viewedId).catch(() => {});
-    }
-  }, [viewedId, recordView]);
+  useRecordItemView(item?.id ?? null, recordView);
 
   return { item, loading: resource.loading && item === null, error: resource.error, retry: resource.retry };
 }

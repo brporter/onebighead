@@ -12,7 +12,7 @@ const second = createMockItem({ id: 2, categoryId: 2 });
 const response = (items = [first], etag: string | null = 'v1'): GetItemsResult => ({ items, etag, notModified: false });
 function setup() {
   const api = { getAll: vi.fn().mockResolvedValue(response()), getById: vi.fn().mockResolvedValue(first),
-    create: vi.fn().mockResolvedValue(second), update: vi.fn(), delete: vi.fn() } satisfies ItemGateway;
+    create: vi.fn().mockResolvedValue(second), update: vi.fn(), move: vi.fn(), delete: vi.fn() } satisfies ItemGateway;
   const sync = vi.fn().mockResolvedValue(undefined);
   return { api, sync, ...renderHook(() => useItems(api, sync)) };
 }
@@ -20,6 +20,83 @@ function setup() {
 describe('items module', () => {
   afterEach(() => vi.restoreAllMocks());
 
+  it('writes moved records immediately and revalidates only once after a partially successful batch', async () => {
+    const { result, api, sync } = setup();
+    const movedFirst = { ...first, categoryId: 5 };
+    const movedSecond = { ...second, categoryId: 5 };
+    const pending = deferred<typeof second>();
+    api.getAll.mockResolvedValueOnce(response([first, second]));
+    api.getAll.mockResolvedValueOnce(response([movedFirst, movedSecond]));
+    api.move.mockResolvedValueOnce(movedFirst).mockReturnValueOnce(pending.promise).mockRejectedValueOnce(new Error('Destination changed'));
+    await act(async () => { await result.current.loadItemsForCollection(1); });
+    let request!: ReturnType<typeof result.current.moveItems>;
+    await act(async () => { request = result.current.moveItems([1, 2, 3], 5); });
+    expect(result.current.items).toEqual([movedFirst, second]);
+    expect(api.getAll).toHaveBeenCalledOnce();
+    expect(sync).not.toHaveBeenCalled();
+    await act(async () => {
+      pending.resolve(movedSecond);
+      await expect(request).resolves.toEqual({ failed: [3], error: 'Destination changed' });
+    });
+    expect(result.current.items).toEqual([movedFirst, movedSecond]);
+    expect(api.move.mock.calls).toEqual([[1, 5], [2, 5], [3, 5]]);
+    expect(api.getAll).toHaveBeenCalledTimes(2);
+    expect(sync).toHaveBeenCalledExactlyOnceWith(1);
+  });
+
+  it('keeps the cached list when every move fails', async () => {
+    const { result, api, sync } = setup();
+    api.move.mockRejectedValueOnce(undefined);
+    await act(async () => { await result.current.loadItemsForCollection(1); });
+    await act(async () => {
+      await expect(result.current.moveItems([1], null)).resolves.toEqual({ failed: [1], error: 'Unable to move selected items' });
+    });
+    expect(api.move).toHaveBeenCalledExactlyOnceWith(1, null);
+    expect(api.getAll).toHaveBeenCalledOnce();
+    expect(sync).not.toHaveBeenCalled();
+  });
+
+  it.each([false, true])('stops sending moves after the workspace retires, including a rejected request: %s', async reject => {
+    const { result, api, sync, unmount } = setup();
+    const pending = deferred<typeof first>();
+    api.move.mockReturnValueOnce(pending.promise);
+    const move = result.current.moveItems;
+    const request = move([1, 2], null);
+    unmount();
+    if (reject) pending.reject(new Error('Workspace closed'));
+    else pending.resolve(first);
+    await expect(request).resolves.toEqual({ failed: [1, 2], error: 'This item session has ended.' });
+    await expect(move([3], 5)).resolves.toEqual({ failed: [3], error: 'This item session has ended.' });
+    expect(api.move).toHaveBeenCalledExactlyOnceWith(1, null);
+    expect(sync).not.toHaveBeenCalled();
+  });
+
+  it('tracks an empty loaded collection through a failed refresh and clears it when switching scopes', async () => {
+    const { result, api } = setup();
+    api.getAll.mockResolvedValueOnce(response([])).mockRejectedValueOnce(new Error('Offline'));
+    await act(async () => { await result.current.loadItemsForCollection(1); });
+    expect(result.current.loadedItemsCollectionId).toBe(1);
+    await act(async () => { await result.current.loadItemsForCollection(1); });
+    expect(result.current.loadedItemsCollectionId).toBe(1);
+    expect(result.current.itemsError).toBe('Offline');
+    await act(async () => { await result.current.loadItemsForCategory(1); });
+    expect(result.current.loadedItemsCollectionId).toBeNull();
+  });
+  it('separates collection validators from category validators and refreshes the active collection after a write', async () => {
+    const { result, api } = setup();
+    api.getAll.mockResolvedValueOnce(response([first], 'category')).mockResolvedValueOnce(response([first, second], 'collection'));
+    await act(async () => { await result.current.loadItemsForCategory(1); });
+    await act(async () => { await result.current.loadItemsForCollection(1); });
+    expect(api.getAll).toHaveBeenLastCalledWith({ collectionId: 1, etag: undefined }, undefined);
+    expect(result.current.items).toEqual([first, second]);
+    await act(async () => { await result.current.loadItemsForCollection(1); });
+    expect(api.getAll).toHaveBeenLastCalledWith({ collectionId: 1, etag: 'collection' }, undefined);
+    await act(async () => { await result.current.addItem(second); });
+    expect(api.getAll).toHaveBeenLastCalledWith({ collectionId: 1, etag: undefined }, { signal: undefined });
+    const options = { signal: new AbortController().signal };
+    await act(async () => { await result.current.refreshLoadedItems(options); });
+    expect(api.getAll).toHaveBeenLastCalledWith({ collectionId: 1, etag: undefined }, options);
+  });
   it('keeps a stable loader and revalidates cached items using their ETag', async () => {
     const { result, api } = setup();
     const load = result.current.loadItemsForCategory;

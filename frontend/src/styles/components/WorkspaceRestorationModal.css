@@ -16,7 +16,7 @@
 .restoration-modal__workspaces { display: grid; gap: var(--space-sm); }
 .restoration-modal__workspace { display: flex; align-items: flex-start; gap: var(--space-md); padding: var(--space-md); min-height: 44px; border: 1px solid var(--color-border); border-radius: var(--radius-md); cursor: pointer; }
 .restoration-modal__workspace:hover, .restoration-modal__workspace:has(:checked) { background: var(--color-surface-alt); }
-.restoration-modal__workspace:focus-within { outline: 2px solid var(--color-primary); outline-offset: 2px; }
+.restoration-modal__workspace:focus-within { outline: var(--focus-ring); outline-offset: var(--focus-offset); }
 .restoration-modal__workspace input { flex-shrink: 0; margin-top: 0.25rem; }
 .restoration-modal__workspace-info { display: flex; flex-direction: column; gap: var(--space-xs); min-width: 0; overflow-wrap: anywhere; }
 .restoration-modal__workspace-name { font-weight: 600; }
@@ -25,6 +25,6 @@
 .restoration-modal__actions { display: flex; flex-wrap: wrap; gap: var(--space-sm); margin-top: var(--space-lg); }
 .restoration-modal__button { flex: 1 1 100%; min-height: 44px; padding: var(--space-sm) var(--space-md); border: 1px solid var(--color-primary); border-radius: var(--radius-md); background: var(--color-primary); color: var(--color-primary-text); font: inherit; cursor: pointer; }
 .restoration-modal__button--secondary { background: var(--color-surface); color: var(--color-text); border-color: var(--color-border-strong); }
-.restoration-modal__button:focus-visible { outline: 2px solid var(--color-primary); outline-offset: 2px; }
+.restoration-modal__button:focus-visible { outline: var(--focus-ring); outline-offset: var(--focus-offset); }
 .restoration-modal__button:disabled { opacity: 0.5; cursor: default; }
 .restoration-modal__button:hover:not(:disabled) { border-color: var(--color-primary); box-shadow: var(--shadow-sm); }

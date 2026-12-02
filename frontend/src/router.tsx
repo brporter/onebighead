@@ -7,6 +7,7 @@ import { NoWorkspaceHandler } from './components/common';
 
 // Lazy load route components for better initial load performance
 const CollectionView = lazy(() => import('./views/CollectionView'));
+const CollectionManagerView = lazy(() => import('./views/CollectionManagerView'));
 const CategoryView = lazy(() => import('./views/CategoryView'));
 const ItemView = lazy(() => import('./views/ItemView'));
 const SetupView = lazy(() => import('./views/SetupView'));
@@ -42,6 +43,14 @@ export const router = createBrowserRouter([
         element: (
           <Suspense fallback={<LoadingFallback />}>
             <CollectionView />
+          </Suspense>
+        ),
+      },
+      {
+        path: 'collections/:collectionId/manage',
+        element: (
+          <Suspense fallback={<LoadingFallback />}>
+            <CollectionManagerView />
           </Suspense>
         ),
       },

@@ -17,7 +17,7 @@ const item = createMockItem({ categoryId: 1 });
 
 function setup(entry = '/collections/1/items/1') {
   const gateway = { getAll: vi.fn(), getById: vi.fn().mockResolvedValue(item), create: vi.fn().mockResolvedValue({ ...item, id: 2 }),
-    update: vi.fn().mockResolvedValue({ ...item, name: 'Saved item' }), delete: vi.fn().mockResolvedValue(undefined) } satisfies ItemGateway;
+    update: vi.fn().mockResolvedValue({ ...item, name: 'Saved item' }), move: vi.fn(), delete: vi.fn().mockResolvedValue(undefined) } satisfies ItemGateway;
   const sync = vi.fn().mockResolvedValue(undefined);
   const collection = createMockCollection();
   const context = createMockDataContextValue({ collections: [collection], currentCollection: collection,

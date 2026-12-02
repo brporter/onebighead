@@ -17,7 +17,7 @@ const response = (items: Item[], etag = 'fresh'): GetItemsResult => ({ items, et
 const operations = ['create', 'update', 'delete'] as const;
 function setup() {
   const api = { getAll: vi.fn().mockResolvedValue(response([first, sibling])), getById: vi.fn().mockResolvedValue(first),
-    create: vi.fn().mockResolvedValue(saved), update: vi.fn().mockResolvedValue(saved), delete: vi.fn() } satisfies ItemGateway;
+    create: vi.fn().mockResolvedValue(saved), update: vi.fn().mockResolvedValue(saved), move: vi.fn(), delete: vi.fn() } satisfies ItemGateway;
   const sync = vi.fn().mockResolvedValue(undefined);
   return { api, sync, ...renderHook(() => useItems(api, sync)) };
 }
@@ -81,6 +81,59 @@ it('does not duplicate a creation already returned by a list read', async () => 
   await act(async () => { pending.resolve(saved); await writing; });
   expect(result.current.items).toEqual([saved, sibling]);
   expect(api.create).toHaveBeenCalledOnce();
+});
+
+it.each(['collection', 'category'] as const)('shows a new item in the %s list after publication closes', async scope => {
+  const { api, result } = setup();
+  const route = new AbortController();
+  const publication = new AbortController();
+  const published = { ...first, effectiveIsPublic: true };
+  api.getAll.mockResolvedValueOnce(response([first])).mockResolvedValueOnce(response([published]));
+  await act(async () => {
+    const open = scope === 'collection' ? result.current.loadItemsForCollection : result.current.loadItemsForCategory;
+    await open(1, { signal: route.signal });
+    await result.current.refreshLoadedItems({ signal: publication.signal, throwOnError: true });
+  });
+  expect(result.current.items).toEqual([published]);
+  publication.abort();
+
+  api.getAll.mockResolvedValueOnce(response([published, sibling]));
+  api.create.mockResolvedValueOnce(sibling);
+  await act(async () => { await result.current.addItem(sibling); });
+  expect(result.current.items).toEqual([published, sibling]);
+  expect(api.getAll).toHaveBeenCalledTimes(3);
+  expect(api.getAll.mock.lastCall?.[1]).toEqual({ signal: route.signal });
+});
+
+it.each(['publication', 'route'] as const)('handles a %s cancellation while a list refresh overlaps an item creation', async owner => {
+  const { api, result } = setup();
+  const route = new AbortController();
+  const publication = new AbortController();
+  const pending = deferred<GetItemsResult>();
+  api.getAll.mockResolvedValueOnce(response([first])).mockReturnValueOnce(pending.promise)
+    .mockResolvedValueOnce(response([first, sibling]));
+  api.create.mockResolvedValueOnce(sibling);
+  await act(async () => { await result.current.loadItemsForCollection(1, { signal: route.signal }); });
+  let refresh!: Promise<void>;
+  act(() => { refresh = result.current.refreshLoadedItems({ signal: publication.signal, throwOnError: true }); });
+  await act(async () => { await result.current.addItem(sibling); });
+  expect(api.getAll).toHaveBeenCalledTimes(2);
+
+  if (owner === 'publication') publication.abort();
+  else route.abort();
+  expect(api.getAll.mock.lastCall?.[1]?.signal.aborted).toBe(true);
+  await act(async () => {
+    pending.resolve(response([first]));
+    await expect(refresh).rejects.toMatchObject({ name: 'AbortError' });
+  });
+  expect(result.current.itemsError).toBeNull();
+  if (owner === 'publication') {
+    expect(api.getAll).toHaveBeenCalledTimes(3);
+    expect(api.getAll.mock.lastCall?.[1]).toEqual({ signal: route.signal });
+    expect(result.current.items).toEqual([first, sibling]);
+  } else {
+    expect(api.getAll).toHaveBeenCalledTimes(2);
+  }
 });
 
 it('keeps detail responses outside an unrelated category list, including when they finish last', async () => {
@@ -155,6 +208,7 @@ it('does not revalidate an abandoned category or start reads from retired callba
   act(() => { result.current.invalidateItemCache(); });
   expect(api.getAll).toHaveBeenCalledOnce();
   unmount();
+  await act(async () => { await result.current.refreshLoadedItems({ throwOnError: true }); });
   await act(async () => { result.current.invalidateItemCache(); await result.current.loadItemsForCategory(2); });
   await expect(result.current.loadItemById(1)).rejects.toMatchObject({ name: 'AbortError' });
   expect(api.getAll).toHaveBeenCalledOnce();
@@ -166,6 +220,7 @@ it('does not schedule a list refresh before selection or after its owner unmount
   const records = new ItemRecords();
   const { result, unmount } = renderHook(() => useCategoryItems(gateway, records));
   act(() => { result.current.invalidate(true); });
+  await act(async () => { await result.current.refreshList({}); });
   unmount();
   act(() => { result.current.invalidate(true); });
   expect(gateway.getAll).not.toHaveBeenCalled();

@@ -43,6 +43,20 @@ public sealed class ItemWriteService(
         return new(ItemWriteStatus.Success, updated);
     }
 
+    public async Task<ItemWriteResult> MoveAsync(int workspaceId, int id, int? categoryId)
+    {
+        var existing = await items.GetByIdAsync(id, workspaceId);
+        if (existing is null) return new(ItemWriteStatus.NotFound);
+
+        var (collection, category, error) = await ResolveParentAsync(workspaceId, existing.CollectionId, categoryId);
+        if (error is not null) return error;
+
+        var updated = await items.MoveAsync(id, categoryId, workspaceId);
+        if (updated is null) return new(ItemWriteStatus.NotFound);
+        visibility.ComputeEffectiveVisibility(updated, collection!, category);
+        return new(ItemWriteStatus.Success, updated);
+    }
+
     public Task<bool> DeleteAsync(int workspaceId, int id) => items.DeleteAsync(id, workspaceId);
 
     private async Task<(Collection? Collection, Category? Category, ItemWriteResult? Error)> ResolveParentAsync(

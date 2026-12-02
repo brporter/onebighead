@@ -20,7 +20,7 @@
 
 .themeCard:hover:not(:disabled) { border-color: var(--color-primary); background: var(--color-surface-alt); }
 .themeCard--selected { border-color: var(--color-primary); background: var(--color-primary-subtle); }
-.themeCard:focus-visible { outline: 2px solid var(--color-primary); outline-offset: 3px; }
+.themeCard:focus-visible { outline: var(--focus-ring); outline-offset: var(--focus-offset); }
 .themeCard:disabled { cursor: wait; opacity: 0.6; }
 .themeCard__icon { font-size: 2rem; line-height: 1.2; }
 .themeCard__name { font-weight: 600; font-size: 1rem; }

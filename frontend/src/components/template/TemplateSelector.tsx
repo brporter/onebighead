@@ -16,6 +16,7 @@ interface TemplateSelectorProps {
   collectionId: number;
   categoryId?: number | null;
   isOpen: boolean;
+  inline?: boolean;
   onClose: () => void;
   onSelect: (selection: TemplateSelection) => void;
 }
@@ -26,7 +27,7 @@ function TemplateSelector(props: TemplateSelectorProps) {
   return props.isOpen ? <TemplateSelectorDialog key={`${props.collectionId}/${props.categoryId}`} {...props} /> : null;
 }
 
-function TemplateSelectorDialog({ collectionId, categoryId = null, onClose, onSelect }: TemplateSelectorProps) {
+function TemplateSelectorDialog({ collectionId, categoryId = null, onClose, onSelect, inline = false }: TemplateSelectorProps) {
   const templates = useTemplatesData();
   const data = useCategoriesData();
   const catalog = useTemplateCatalog(collectionId, templates);
@@ -45,8 +46,7 @@ function TemplateSelectorDialog({ collectionId, categoryId = null, onClose, onSe
   }
   const active = groups.find(group => group.id === selectedGroup) ?? groups[0];
 
-  return <ModalDialog onClose={onClose} label="Choose a Template" className="template-selector-dialog">
-    <div className="template-selector">
+  const content = <div className="template-selector">
       <header className="template-selector__header">
         <h2 className="template-selector__title">Choose a Template</h2>
         <button type="button" className="template-selector__close" onClick={onClose} aria-label="Close">×</button>
@@ -87,7 +87,9 @@ function TemplateSelectorDialog({ collectionId, categoryId = null, onClose, onSe
         <button type="button" className="detail__btn detail__btn--secondary"
           onClick={() => onSelect({ properties: [], templateKey: null })}>Start from scratch</button>
       </footer>
-    </div>
+    </div>;
+  return inline ? content : <ModalDialog onClose={onClose} label="Choose a Template" className="template-selector-dialog">
+    {content}
   </ModalDialog>;
 }
 

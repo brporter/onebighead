@@ -74,6 +74,48 @@ public class ItemWriteServiceTests
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
+    public async Task Move_UsesTheExistingCollectionAndReprojectsVisibility(bool categorized)
+    {
+        SetParent(publicCollection: true, publicCategory: false);
+        var existing = new Item { Id = 20, WorkspaceId = WorkspaceId, CollectionId = CollectionId, Visibility = Visibility.Public };
+        var destination = categorized ? 4 : (int?)null;
+        var stored = new Item { Id = 20, WorkspaceId = WorkspaceId, CollectionId = CollectionId,
+            CategoryId = destination, Visibility = Visibility.Public };
+        _items.Setup(repo => repo.GetByIdAsync(20, WorkspaceId)).ReturnsAsync(existing);
+        _items.Setup(repo => repo.MoveAsync(20, destination, WorkspaceId)).ReturnsAsync(stored);
+        var result = await Service.MoveAsync(WorkspaceId, 20, destination);
+
+        Assert.Equal(ItemWriteStatus.Success, result.Status);
+        Assert.Same(stored, result.Item);
+        Assert.Equal(!categorized, stored.EffectiveIsPublic);
+        _items.Verify(repo => repo.MoveAsync(20, destination, WorkspaceId), Times.Once);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Move_RejectsUnavailableItems(bool disappearedAfterValidation)
+    {
+        SetParent(publicCollection: true, publicCategory: true);
+        if (disappearedAfterValidation)
+            _items.Setup(repo => repo.GetByIdAsync(20, WorkspaceId)).ReturnsAsync(new Item { Id = 20, CollectionId = CollectionId });
+        var result = await Service.MoveAsync(WorkspaceId, 20, 4);
+        Assert.Equal(ItemWriteStatus.NotFound, result.Status);
+        _items.Verify(repo => repo.MoveAsync(20, 4, WorkspaceId), disappearedAfterValidation ? Times.Once() : Times.Never());
+    }
+
+    [Fact]
+    public async Task Move_RejectsACategoryOutsideTheOwningCollection()
+    {
+        SetParent(publicCollection: true, publicCategory: true);
+        _items.Setup(repo => repo.GetByIdAsync(20, WorkspaceId)).ReturnsAsync(new Item { Id = 20, CollectionId = CollectionId });
+        Assert.Equal(ItemWriteStatus.Invalid, (await Service.MoveAsync(WorkspaceId, 20, 99)).Status);
+        _items.Verify(repo => repo.MoveAsync(It.IsAny<int>(), It.IsAny<int?>(), It.IsAny<int>()), Times.Never);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
     public async Task Write_PropagatesPersistenceFailureWithoutRetry(bool update)
     {
         SetParent(publicCollection: true, publicCategory: true);
