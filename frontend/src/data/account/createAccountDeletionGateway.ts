@@ -1,5 +1,5 @@
 import type { accountApi } from '../../api/account';
-import type { SessionChanges } from '../auth/SessionChanges';
+import type { ConfirmDiscard, SessionChanges } from '../auth/SessionChanges';
 import { runSessionMutation } from '../auth/runSessionMutation';
 
 export type AccountDeletionPort = Pick<typeof accountApi, 'getDeletionInfo' | 'deleteAccount'>;
@@ -9,7 +9,7 @@ export function createAccountDeletionGateway(
   gateway: AccountDeletionPort,
   changes: SessionChanges,
   refresh: () => Promise<void>,
-  confirmDiscard: () => boolean,
+  confirmDiscard: ConfirmDiscard,
 ): AccountDeletionPort {
   return {
     getDeletionInfo: gateway.getDeletionInfo,

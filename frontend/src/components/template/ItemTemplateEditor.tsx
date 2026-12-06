@@ -1,3 +1,4 @@
+import { useConfirmation } from '../../contexts/useConfirmation';
 import { useId, useState } from 'react';
 import { useTemplatesData } from '../../contexts/useData';
 import { bulkUpdatesApi } from '../../api/bulkUpdates';
@@ -17,6 +18,7 @@ interface ItemTemplateEditorProps {
 type Filter = 'all' | 'system' | 'workspace';
 
 export default function ItemTemplateEditor({ onClose, onStatusChange, isFullPage = false }: ItemTemplateEditorProps) {
+  const ask = useConfirmation();
   const commands = useTemplatesData();
   const library = useTemplateLibrary(commands);
   const [session, setSession] = useState<{ template: ItemTemplate | null } | null>(null);
@@ -29,8 +31,8 @@ export default function ItemTemplateEditor({ onClose, onStatusChange, isFullPage
     { filter: 'system', title: 'System Templates', templates: library.data?.filter(template => template.isSystem) ?? [] },
   ].filter(group => filter === 'all' || group.filter === filter);
 
-  function remove(template: ItemTemplate) {
-    if (window.confirm(`Delete "${template.name}"? Existing items will be kept.`)) void library.remove(template.itemTemplateId);
+  async function remove(template: ItemTemplate) {
+    if (await ask(`Delete "${template.name}"? Existing items will be kept.`, { title: 'Delete Template', action: 'Delete', danger: true })) void library.remove(template.itemTemplateId);
   }
 
   return <div className={`template-editor${isFullPage ? ' template-editor--fullpage' : ''}`}>

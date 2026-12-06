@@ -1,9 +1,11 @@
+import { useConfirmation } from '../../contexts/useConfirmation';
 import { useId, useState } from 'react';
 import { useAdminUsers, type AdminUsersPort } from '../../data/admin/useAdminUsers';
 import { AdminResource } from './AdminResource';
 import { useEditorStatus, type EditorStatusListener } from '../../data/shared/useEditorStatus';
 
 export function AdminUsersPanel({ gateway, currentUserId, onStatusChange }: { gateway: AdminUsersPort; currentUserId: number; onStatusChange?: EditorStatusListener }) {
+  const ask = useConfirmation();
   const [search, setSearch] = useState('');
   const [query, setQuery] = useState('');
   const resource = useAdminUsers(query, gateway);
@@ -30,18 +32,21 @@ export function AdminUsersPanel({ gateway, currentUserId, onStatusChange }: { ga
           <tbody>{users.map(user => <tr key={user.userId}>
             <th scope="row">{user.email}{user.userId === currentUserId && ' (you)'}</th><td>{user.workspaceName || '—'}</td><td>{user.identityProvider}</td>
             <td><label className="admin-panel__permission"><input type="checkbox" aria-label={`System administrator for ${user.email}`} checked={user.isSystemAdministrator}
-              disabled={resource.pending} onChange={() => {
+              disabled={resource.pending} onChange={async () => {
                 if (user.userId === currentUserId && user.isSystemAdministrator &&
-                  !window.confirm('Remove your system administrator access? You will leave administration after this change.')) return;
+                  !await ask('Remove your system administrator access? You will leave administration after this change.', { title: 'Remove Administrator Access', action: 'Remove Access', danger: true })) return;
                 void resource.setAdministrator(user.userId, !user.isSystemAdministrator);
               }} /></label></td>
             <td>{new Date(user.createdAt).toLocaleDateString()}</td>
             <td><button type="button" className="admin-panel__button admin-panel__button--danger" disabled={resource.pending}
-              aria-label={`Delete user ${user.email}`} onClick={() => {
-                const message = user.userId === currentUserId
+              aria-label={`Delete user ${user.email}`} onClick={async () => {
+                const deletingSelf = user.userId === currentUserId;
+                const message = deletingSelf
                   ? 'Permanently delete your account and memberships? You will be signed out.'
                   : `Delete user "${user.email}"?`;
-                if (window.confirm(message)) void resource.remove(user.userId);
+                if (await ask(message, { title: deletingSelf ? 'Delete Your Account' : 'Delete User', action: 'Delete', danger: true })) {
+                  void resource.remove(user.userId);
+                }
               }}>Delete</button></td>
           </tr>)}</tbody>
         </table>

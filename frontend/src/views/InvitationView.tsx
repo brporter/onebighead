@@ -1,3 +1,4 @@
+import { useConfirmation } from '../contexts/useConfirmation';
 import { useCallback, useEffect, useState } from 'react';
 import { useLocation, useNavigate, useParams } from 'react-router-dom';
 import { invitationsApi } from '../api/invitations';
@@ -41,6 +42,7 @@ function InvitationEntry({ invitationId, fragment, pathname }: { invitationId: s
 }
 
 function AcceptInvitation({ access }: { access: InvitationAccess }) {
+  const ask = useConfirmation();
   const { user, refetch } = useUser();
   const navigate = useNavigate();
   const { changes, state, managed } = useSessionChanges();
@@ -55,7 +57,7 @@ function AcceptInvitation({ access }: { access: InvitationAccess }) {
   }, [confirmed, pending, state.error, navigate]);
   const join = async () => {
     await changes.run('workspace', async () => { await invitationsApi.accept(access); setConfirmed(true); },
-      () => refetch({ throwOnError: true }), () => window.confirm('Discard unsaved changes and join this workspace?'), source);
+      () => refetch({ throwOnError: true }), () => ask('Discard unsaved changes and join this workspace?', { title: 'Join Workspace', action: 'Discard and Join', danger: true }), source);
   };
   return <>
     {preview.data === null ? <ContentState kind={preview.loading ? 'loading' : 'error'} title={preview.loading ? 'Loading invitation…' : 'Invitation unavailable'}

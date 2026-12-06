@@ -1,4 +1,4 @@
-import { act, screen, waitFor } from '@testing-library/react';
+import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { expect, it, vi } from 'vitest';
 import * as ReactDOM from 'react-dom/client';
@@ -9,12 +9,14 @@ import { useCollectionsData } from '../src/contexts/useData';
 import { useToast } from '../src/contexts/useToast';
 import { usePublish } from '../src/contexts/usePublish';
 import { useSessionChanges } from '../src/data/auth/useSessionChanges';
+import { useConfirmation } from '../src/contexts/useConfirmation';
 import { createMockCollection, createMockCurrentUser } from './testUtils/factories';
 
 vi.mock('react-dom/client', async importOriginal => {
   const actual = await importOriginal<typeof ReactDOM>();
   return { ...actual, createRoot: vi.fn(actual.createRoot) };
 });
+vi.unmock('../src/contexts/useConfirmation');
 
 function ApplicationProbe() {
   const session = useUser();
@@ -22,6 +24,7 @@ function ApplicationProbe() {
   const toast = useToast();
   const publication = usePublish();
   const changes = useSessionChanges();
+  const ask = useConfirmation();
   const location = useLocation();
   return <>
     <h1>{session.user?.email ?? 'Checking session'}</h1>
@@ -32,6 +35,7 @@ function ApplicationProbe() {
     <button onClick={() => { void collections.loadCollections(); }}>Load collections</button>
     <button onClick={() => toast.showToast('Application is ready')}>Notify</button>
     <button onClick={() => { void session.refetch(); }}>Refresh session</button>
+    <button onClick={() => { void ask('Close this draft?'); }}>Close draft</button>
   </>;
 }
 
@@ -55,6 +59,10 @@ it('mounts the application with shared session, workspace data, publication and 
     expect(screen.getByTestId('path')).toHaveTextContent('/collections/4');
     expect(screen.getByTestId('session-coordinator')).toHaveTextContent('true');
     expect(screen.getByTestId('publication')).toHaveTextContent('idle');
+    await userEvent.click(screen.getByRole('button', { name: 'Close draft' }));
+    const dialog = screen.getByRole('dialog', { name: 'Discard Changes' });
+    expect(dialog).toHaveTextContent('Close this draft?');
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }));
     await userEvent.click(screen.getByRole('button', { name: 'Load collections' }));
     expect(screen.getByTestId('collection-count')).toHaveTextContent('1');
     expect(readCollections).toHaveBeenCalledOnce();

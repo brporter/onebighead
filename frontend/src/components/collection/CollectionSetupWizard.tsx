@@ -1,3 +1,4 @@
+import { useConfirmation } from '../../contexts/useConfirmation';
 import { useEffect, useId, useState } from 'react';
 import { useThemesData, useCollectionsData } from '../../contexts/useData';
 import { useCollectionSetup } from '../../data/collections/useCollectionSetup';
@@ -18,6 +19,7 @@ const tabs = ['Basics', 'Theme', 'Preview'] as const;
 type Tab = typeof tabs[number];
 
 function CollectionSetupWizard({ onComplete, onCancel, isModal = false, onStatusChange }: CollectionSetupWizardProps) {
+  const ask = useConfirmation();
   const { themes, themesLoading, themesError, loadThemes } = useThemesData();
   const { setupCollection } = useCollectionsData();
   const editor = useCollectionSetup(themes, setupCollection, onComplete);
@@ -33,8 +35,8 @@ function CollectionSetupWizard({ onComplete, onCancel, isModal = false, onStatus
       <div className="setupWizard__header">
         <Heading id={`${id}-title`} className="setupWizard__title">{isModal ? 'New Collection' : 'Create Your Collection'}</Heading>
         <div className="setupWizard__headerActions">
-          {onCancel && <button type="button" className="setupWizard__cancelBtn" disabled={editor.pending} onClick={() => {
-            if (!editor.dirty || window.confirm('You have unsaved changes. Discard them?')) onCancel();
+          {onCancel && <button type="button" className="setupWizard__cancelBtn" disabled={editor.pending} onClick={async () => {
+            if (!editor.dirty || await ask('You have unsaved changes. Discard them?')) onCancel();
           }}>Cancel</button>}
           {!isModal && <button type="button" className="setupWizard__skipBtn" disabled={editor.pending} onClick={() => void editor.create(true)}>Skip Setup</button>}
         </div>

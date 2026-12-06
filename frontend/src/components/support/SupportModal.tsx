@@ -1,3 +1,4 @@
+import { useConfirmation } from '../../contexts/useConfirmation';
 import { useEffect, useRef } from 'react';
 import { ModalDialog } from '../common/ModalDialog';
 import { createSupportRequest } from '../../api';
@@ -19,6 +20,7 @@ export function SupportModal({ isOpen, ...props }: SupportModalProps) {
 }
 
 function SupportComposer({ onClose, onSuccess, userEmail }: Omit<SupportModalProps, 'isOpen'>) {
+  const ask = useConfirmation();
   const form = useSupportSubmission(Boolean(userEmail), gateway);
   const notified = useRef(false);
   useEffect(() => {
@@ -27,9 +29,9 @@ function SupportComposer({ onClose, onSuccess, userEmail }: Omit<SupportModalPro
     onSuccess?.();
   }, [form.submitted, onSuccess]);
 
-  const close = () => {
+  const close = async () => {
     if (form.pending) return;
-    if (form.dirty && !window.confirm('Discard your unsent support request?')) return;
+    if (form.dirty && !await ask('Discard your unsent support request?')) return;
     onClose();
   };
   const title = form.submitted ? 'Request Submitted' : 'Contact Support';

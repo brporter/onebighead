@@ -10,6 +10,14 @@ const layoutPath = '../../backend/src/backend/Pages/Shared/_Layout.cshtml';
 const palette = readFileSync(new URL(palettePath, import.meta.url), 'utf8');
 
 describe('design system', () => {
+  it('shares the primary action palette and gives category creation the width of category navigation', () => {
+    const app = styles['../src/styles/App.css'];
+    expect(app).toMatch(/\.btn--primary,\s*\.detail__btn--primary \{[^}]*background: var\(--color-primary\);[^}]*color: var\(--color-primary-text\);[^}]*border-color: var\(--color-primary\);/);
+    expect(app).toMatch(/\.btn--primary:hover:not\(:disabled\),\s*\.detail__btn--primary:hover:not\(:disabled\) \{[^}]*background: var\(--color-primary-hover\);[^}]*border-color: var\(--color-primary-hover\);/);
+    const manager = styles['../src/styles/components/CollectionManager.css'];
+    expect(manager).toMatch(/\.collection-manager__category-add,\s*\.collection-manager__category-name,[^{]+\{\s*width: 100%;/);
+  });
+
   it('uses the selected River Slate palette in the React app and server-rendered pages', () => {
     expect(styles['../src/styles/index.css']).toContain(`@import '../${palettePath}';`);
     const layout = readFileSync(new URL(layoutPath, import.meta.url), 'utf8');
@@ -52,20 +60,39 @@ describe('design system', () => {
   it('keeps manager selection and compact controls local to their panes', () => {
     const css = styles['../src/styles/components/CollectionManager.css'];
     expect(css).toContain('.collection-manager__category-name[aria-current="true"]');
-    expect(css).toContain('.collection-manager__reference-items button[aria-current="true"]');
-    expect(css).toContain('top: calc(var(--site-header-height) + var(--manager-toolbar-height))');
-    expect(css).toMatch(/@media \(max-width: 640px\) \{\s*\.collection-manager__toolbar \{ position: static; \}\s*\.collection-manager__category-pane :is\(\.collection-manager__pane-body, \.collection-manager__pane-open\) \{\s*position: relative;\s*top: auto;/);
+    expect(css).toMatch(/@media \(max-width: 640px\) \{\s*\.collection-manager__category-pane :is\(\.collection-manager__pane-body, \.collection-manager__pane-open\) \{\s*position: relative;\s*top: auto;/);
     expect(css).toMatch(/\.collection-manager__category-row \.drag-handle \{\s*touch-action: none;/);
     expect(css).not.toMatch(/\.collection-manager button/);
     expect(components['../src/components/collection/ManagerInventory.tsx']).toContain('modal__button modal__button--primary');
   });
 
-  it('loads header support styles and keeps navigation and account controls aligned on small screens', () => {
+  it('shares the collection panel inset, title styling, and control height across inventory and item views', () => {
+    const css = styles['../src/styles/components/CollectionManager.css'];
+    const main = css.match(/^\.collection-manager__main \{([^}]+)\}/m)?.[1];
+    expect(main).toContain('--control-height: 2.75rem;');
+    expect(main).toContain('padding: var(--panel-padding);');
+    expect(css.match(/^\.collection-manager__editor \{([^}]+)\}/m)?.[1]).not.toMatch(/padding|border/);
+    expect(css.match(/^\.collection-manager__main \.detail--inline \{([^}]+)\}/m)?.[1]).toMatch(/padding: 0;\s*border: 0;/);
+    expect(css).toMatch(/\.collection-manager__inventory > \.collection-manager__pane-heading,\s*\.template-selector__header, \.detail--inline \.detail__header\) \{[^}]*min-height: var\(--control-height\);[^}]*padding: 0;[^}]*border: 0;/);
+    expect(css).toMatch(/\.collection-manager__inventory h2, \.template-selector__title, \.detail--inline \.detail__title\) \{[^}]*font-family: inherit;[^}]*font-size: 1\.35rem;/);
+    expect(css).toMatch(/\.collection-manager__editor \.template-selector__body \{[^}]*padding: 0;/);
+    expect(css).toMatch(/\.template-selector__group, \.template-selector__item\) \{\s*min-height: var\(--control-height\);/);
+    expect(css).toMatch(/\.collection-manager__table, \.collection-manager__phone-items button,\s*\.template-selector__item,[^}]+\.imageEditor, \.detail__fieldset\) \{\s*border: 1px solid var\(--color-border\);\s*border-radius: var\(--radius-md\);/);
+  });
+
+  it('gives gallery, support, and account controls one height and keeps the header responsive', () => {
     const app = styles['../src/styles/App.css'];
-    expect(app).toContain("@import './Support.css'");
-    expect(app).toContain('.site-header .userButton,\n.site-header .support-link');
+    const shared = app.match(/\.site-header__actions :is\(\.gallery-link, \.support-link, \.userButton\) \{([^}]+)\}/)?.[1];
+    expect(app).toContain('--header-action-size: max(2.75rem, var(--control-height));');
+    expect(shared).toContain('block-size: var(--header-action-size);');
+    expect(shared).toContain('padding-block: 0;');
+    expect(shared).toContain('align-items: center;');
+    expect(shared).toContain('background: var(--header-nav-bg-muted);');
+    expect(app).toMatch(/\.site-header__actions :is\(\.support-link--icon, \.userButton--icon\) \{\s*inline-size: var\(--header-action-size\);/);
     expect(app).toMatch(/\.site-header__actions \{\s*order: 2;\s*flex-basis: 100%;\s*flex-wrap: wrap;/);
-    expect(styles['../src/styles/Support.css']).toContain('width: var(--control-height)');
+    for (const name of ['UserButton', 'Support']) {
+      expect(styles[`../src/styles/${name}.css`]).not.toMatch(/(?:min-)?height:\s*(?:44px|var\(--control-height\))/);
+    }
   });
 
   it('gives deletion counts enough room for complete labels in narrow dialogs', () => {
@@ -194,7 +221,6 @@ describe('design system', () => {
     expect(styles['../src/styles/SettingsView.css']).toContain('min-height: 44px');
   });
   it('keeps account actions large enough to use and allows actions and feedback to wrap', () => {
-    expect(styles['../src/styles/UserButton.css']).toContain('min-height: 44px');
     expect(styles['../src/styles/UserButton.css']).toContain('flex-wrap: wrap');
     expect(styles['../src/styles/UserButton.css']).toContain('overflow-wrap: anywhere');
     expect(styles['../src/styles/TermsAcceptance.css']).toContain('min-height: 44px');
@@ -227,6 +253,16 @@ describe('design system', () => {
       expect(components[`../src/components/${component}.tsx`]).toContain(`import '../../styles/components/${stylesheet}.css'`);
     }
     expect(styles['../src/styles/components/ImageGallery.css']).not.toMatch(/\.templateSelector|\.modal-dialog|\.propertyEditor|\.imageEditor|\.drag-handle/);
+  });
+
+  it('lets the inline template picker fill its container and limits scrolling to the modal layout', () => {
+    const css = styles['../src/styles/components/TemplateSelector.css'];
+    const picker = css.match(/^\.template-selector \{([^}]+)\}/m)?.[1];
+    expect(picker).toContain('width: 100%;');
+    expect(picker).not.toMatch(/max-(width|height)|overflow/);
+    expect(css).toContain('.template-selector__body { padding: var(--space-lg); }');
+    expect(css).toMatch(/^\.template-selector-dialog \.template-selector \{ max-width: 38rem; max-height:/m);
+    expect(css).toMatch(/^\.template-selector-dialog \.template-selector__body \{[^}]*overflow-y: auto;/m);
   });
 
   it('keeps administration navigation flexible and wide tables inside scrollable regions', () => {
@@ -286,7 +322,7 @@ it('keeps image previews complete and image controls visible, labelled and usabl
 
 it('aligns item fields and actions to the image controls and stacks mobile actions', () => {
   const css = styles['../src/styles/components/ItemEditor.css'];
-  for (const rule of ['.detail__input', '.subcategoryDropdown__select', '.detail__btn', '.propertyEditor__add', 'min-height: 44px', 'min-width: 44px', 'overflow-wrap: anywhere', '@media (max-width: 480px)', 'grid-template-columns: minmax(0, 1fr)', '.detail--editing { padding: var(--space-md); }']) expect(css).toContain(rule);
+  for (const rule of ['.detail__input', '.subcategoryDropdown__select', '.detail__btn', '.propertyEditor__add', 'min-height: max(2.75rem, var(--control-height))', 'min-width: 44px', 'overflow-wrap: anywhere', '@media (max-width: 480px)', 'grid-template-columns: minmax(0, 1fr)', '.detail--editing { padding: var(--space-md); }']) expect(css).toContain(rule);
 });
 
 it('gives property rows shrinkable fields, visible focus and reachable mobile controls', () => {

@@ -1,3 +1,4 @@
+import { useConfirmation } from '../../contexts/useConfirmation';
 import { useId } from 'react';
 import type { SupportRequest } from '../../api/support';
 import type { SupportSessionPort } from '../../data/support/ports';
@@ -15,12 +16,13 @@ interface SupportConversationProps {
 }
 
 export function SupportConversation({ request: initial, gateway, onBack, onStatusChange }: SupportConversationProps) {
+  const ask = useConfirmation();
   const id = useId();
   const conversation = useSupportConversation(initial, gateway, onBack);
   const { request, pending, dirty } = conversation;
   useEditorStatus(dirty, pending, onStatusChange);
-  const back = () => {
-    if (!dirty || window.confirm('Discard your unsent reply?')) onBack();
+  const back = async () => {
+    if (!dirty || await ask('Discard your unsent reply?')) onBack();
   };
   return <article className="support-conversation" aria-label={request.subject}>
     <button type="button" className="support-panel__button" disabled={pending} onClick={back}>← Back to requests</button>

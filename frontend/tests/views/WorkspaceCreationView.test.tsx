@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { createMemoryRouter, Link, RouterProvider } from 'react-router-dom';
 import WorkspaceCreationView from '../../src/views/WorkspaceCreationView';
 import type { EditorStatusListener } from '../../src/data/shared/useEditorStatus';
@@ -61,7 +61,7 @@ it('requires confirmed discard for dirty route changes and blocks browser unload
   const unload = new Event('beforeunload', { cancelable: true });
   window.dispatchEvent(unload);
   expect(unload.defaultPrevented).toBe(true);
-  fireEvent.click(screen.getByRole('link', { name: 'Leave setup' }));
+  await act(async () => { fireEvent.click(screen.getByRole('link', { name: 'Leave setup' })); });
   expect(router.state.location.pathname).toBe('/workspaces/new');
   confirm.mockReturnValue(true);
   fireEvent.click(screen.getByRole('link', { name: 'Leave setup' }));

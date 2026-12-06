@@ -84,7 +84,9 @@ it('shows a scoped inventory with hierarchy, search, sort, and effective visibil
   const user = userEvent.setup();
   renderRoute();
   expect(data.loadItemsForCollection).toHaveBeenCalledWith(1, { signal: expect.any(AbortSignal) });
-  expect(screen.getByRole('link', { name: 'Overview' })).toHaveAttribute('href', '/collections/1');
+  expect(screen.queryByRole('link', { name: 'Overview' })).not.toBeInTheDocument();
+  expect(button('+ Category')).toHaveClass('btn--primary', 'collection-manager__category-add');
+  expect(button('+ Item')).toHaveClass('btn--primary');
   expect(button('Legacy note')).toBeVisible();
   for (const foreign of ['Other collection item', 'Other workspace item', 'Draft item']) {
     expect(screen.queryByText(foreign)).not.toBeInTheDocument();
@@ -104,7 +106,7 @@ it('shows a scoped inventory with hierarchy, search, sort, and effective visibil
   expect(button('Legacy note')).toBeVisible();
 });
 
-it('edits in the page, preserves the inventory search, and protects a draft when switching items', async () => {
+it('shows the item editor without inventory or a Back button and preserves category and search on browser Back', async () => {
   const user = userEvent.setup();
   const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false);
   renderRoute('?category=3');
@@ -115,25 +117,25 @@ it('edits in the page, preserves the inventory search, and protects a draft when
   expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   const properties = screen.getByRole('heading', { name: 'Properties' });
   expect(properties.compareDocumentPosition(screen.getByLabelText('Summary')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  expect(screen.getByLabelText('Summary').closest('.item-editor__description-fields'))
+    .toContainElement(screen.getByLabelText('Description'));
   expect(screen.getByDisplayValue('Mara Ellis')).toBeInTheDocument();
-  await user.click(button('Collapse inventory'));
-  expect(button('Inventory')).toHaveFocus();
-  await user.click(button('Inventory'));
-  expect(button('Collapse inventory')).toHaveFocus();
+  expect(screen.queryByRole('complementary', { name: 'Inventory' })).not.toBeInTheDocument();
+  expect(screen.queryByRole('region', { name: 'Inventory' })).not.toBeInTheDocument();
+  expect(screen.queryByRole('button', { name: 'Back' })).not.toBeInTheDocument();
+  expect(screen.getAllByRole('button', { name: /^(Save Changes|Delete|Cancel)$/ }).map(action => action.textContent))
+    .toEqual(['Delete', 'Cancel', 'Save Changes']);
+  expect(button('Save Changes')).toHaveClass('detail__btn--primary');
   await user.click(button('Collapse categories'));
   expect(button('Categories')).toHaveFocus();
   await user.click(button('Categories'));
-  await user.type(screen.getByRole('searchbox', { name: 'Find in inventory' }), 'absent');
-  expect(screen.getByText('No matching items.')).toBeVisible();
-  await user.clear(screen.getByRole('searchbox', { name: 'Find in inventory' }));
   await user.type(editName(), ' draft');
-  await user.click(button('Shorebirds'));
+  await act(async () => { await router.navigate(-1); });
   expect(editName()).toHaveValue('Birds of the Midwest draft');
   expect(confirm).toHaveBeenCalledOnce();
   confirm.mockReturnValue(true);
-  await user.click(button('Shorebirds'));
-  expect(editName()).toHaveValue('Shorebirds');
-  await user.click(button('← Full inventory'));
+  await act(async () => { await router.navigate(-1); });
+  expect(router.state.location.search).toBe('?category=3');
   expect(screen.getByRole('searchbox', { name: 'Search items' })).toHaveValue('midwest');
 });
 
@@ -148,12 +150,13 @@ it('starts on phone categories, then opens inventory, inline template choice, an
   expect(media.addEventListener).toHaveBeenCalledWith('change', expect.any(Function));
   await user.click(button('Birds'));
   expect(screen.getByRole('region', { name: 'Inventory' })).toBeVisible();
+  expect(button('← Categories')).toHaveClass('collection-manager__categories-back');
   expect(screen.queryByRole('table')).not.toBeInTheDocument();
   expect(screen.queryByText('Legacy note')).not.toBeInTheDocument();
   await user.click(button(/Birds of the Midwest/));
   expect(editName()).toHaveValue(bird.name);
   expect(screen.queryByRole('complementary', { name: 'Inventory' })).not.toBeInTheDocument();
-  await user.click(button('← Inventory'));
+  await user.click(button('Cancel'));
   await user.type(screen.getByRole('searchbox', { name: 'Search items' }), 'midwest');
   await user.click(button('+ Item'));
   expect(screen.getByRole('heading', { name: 'Choose a Template' })).toBeVisible();
@@ -177,7 +180,7 @@ it('loads a direct phone item link and backs out to all items when there is no c
   vi.spyOn(navigator, 'userAgent', 'get').mockReturnValue('iPhone');
   renderRoute('?item=8');
   expect(editName()).toHaveValue(bird.name);
-  await user.click(button('← Inventory'));
+  await user.click(button('Cancel'));
   expect(router.state.location.search).toBe('?category=all');
 });
 
@@ -230,11 +233,28 @@ it('uses the repository reorder operation and reports a failed drop', async () =
   expect(data.reorderCategories).toHaveBeenCalledWith([{ categoryId: 5, sortOrder: 0 }, { categoryId: 2, sortOrder: 1 }]);
 });
 
-it('starts a new item directly from the compact inventory', async () => {
+it('hides inventory and the Back button during item creation and returns to the selected category on Cancel', async () => {
   const user = userEvent.setup();
-  renderRoute('?category=3&item=8');
-  await user.click(within(screen.getByRole('complementary', { name: 'Inventory' })).getByRole('button', { name: '+ Item' }));
+  renderRoute('?category=3');
+  await user.click(button('+ Item'));
   expect(await screen.findByRole('heading', { name: 'Choose a Template' })).toBeVisible();
+  expect(screen.queryByRole('button', { name: 'Close' })).not.toBeInTheDocument();
+  expect(screen.queryByRole('button', { name: 'Back' })).not.toBeInTheDocument();
+  expect(screen.queryByRole('complementary', { name: 'Inventory' })).not.toBeInTheDocument();
+  expect(screen.queryByRole('region', { name: 'Inventory' })).not.toBeInTheDocument();
+  await user.click(button('Start from scratch'));
+  expect(editName()).toBeVisible();
+  expect(screen.getByLabelText('Summary').closest('.item-editor__description-fields'))
+    .toContainElement(screen.getByLabelText('Description'));
+  expect(screen.getAllByRole('button', { name: /^(Create Item|Delete|Cancel)$/ }).map(action => action.textContent))
+    .toEqual(['Cancel', 'Create Item']);
+  expect(screen.queryByRole('button', { name: 'Back' })).not.toBeInTheDocument();
+  expect(screen.queryByRole('complementary', { name: 'Inventory' })).not.toBeInTheDocument();
+  expect(screen.queryByRole('region', { name: 'Inventory' })).not.toBeInTheDocument();
+  await user.click(button('Cancel'));
+  expect(router.state.location.search).toBe('?category=3');
+  expect(screen.getByRole('region', { name: 'Inventory' })).toBeVisible();
+  expect(button('Shorebirds')).toBeVisible();
 });
 
 it('publishes the current collection through the publication workflow', async () => {
@@ -279,15 +299,15 @@ it('reports a failed property preview without repeating a successful item save',
   expect(data.updateItem).toHaveBeenCalledOnce();
 });
 
-it('returns to the inventory after deleting, and supports cancelling a template or editor', async () => {
+it('returns to the inventory after deleting, using browser Back from the template picker, or cancelling the editor', async () => {
   const user = userEvent.setup();
-  vi.spyOn(window, 'confirm').mockReturnValue(true);
   renderRoute('?item=8');
   await user.click(button('Delete'));
+  await user.click(within(screen.getByRole('dialog', { name: 'Delete Item' })).getByRole('button', { name: 'Delete' }));
   await waitFor(() => expect(router.state.location.search).toBe(''));
   expect(data.deleteItem).toHaveBeenCalledWith(8);
   await user.click(button('+ Item'));
-  await user.click(button('Close'));
+  await act(async () => { await router.navigate(-1); });
   expect(router.state.location.search).toBe('');
   await user.click(button('Birds of the Midwest'));
   await user.click(button('Cancel'));
@@ -376,11 +396,19 @@ it('keeps a dirty item editor mounted when its inventory category is deleted', a
   expect(screen.queryByText('Category not found')).not.toBeInTheDocument();
 
   const confirm = vi.spyOn(window, 'confirm').mockReturnValueOnce(false).mockReturnValueOnce(true);
-  await user.click(button('← Full inventory'));
+  await user.click(button('Cancel'));
   expect(confirm).toHaveBeenCalledOnce();
   expect(editName()).toHaveValue(`${bird.name} draft`);
-  await user.click(button('← Full inventory'));
+  await user.click(button('Cancel'));
   expect(screen.getByText('Category not found')).toBeVisible();
+});
+
+it('prevents creating an item in a missing category from a direct link', async () => {
+  renderRoute('?category=99&item=new');
+  expect(screen.getByText('Category not found')).toBeVisible();
+  await userEvent.click(button('Categories'));
+  expect(router.state.location.search).toBe('');
+  expect(button('Birds of the Midwest')).toBeVisible();
 });
 
 it('retains an empty initialized inventory and its search during a failed refresh', async () => {
@@ -436,6 +464,7 @@ it.each(['create', 'update', 'delete'] as const)('ignores a %s that finishes aft
     expect(data.updateItem).toHaveBeenCalledOnce();
   } else {
     await user.click(button('Delete'));
+    await user.click(within(screen.getByRole('dialog', { name: 'Delete Item' })).getByRole('button', { name: 'Delete' }));
     expect(data.deleteItem).toHaveBeenCalledOnce();
   }
   const navigate = vi.spyOn(router, 'navigate');

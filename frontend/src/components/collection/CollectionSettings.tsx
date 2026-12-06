@@ -1,3 +1,4 @@
+import { useConfirmation } from '../../contexts/useConfirmation';
 import { useEffect, useState } from 'react';
 import { useCollectionsData } from '../../contexts/useData';
 import type { Collection } from '../../utils/types';
@@ -15,6 +16,7 @@ type Session = { kind: 'create' } | { kind: 'edit' | 'templates'; id: number } |
 interface CollectionSettingsProps { isAdmin: boolean; onStatusChange: EditorStatusListener }
 
 export function CollectionSettings({ isAdmin, onStatusChange }: CollectionSettingsProps) {
+  const ask = useConfirmation();
   const { collections, collectionsLoading, collectionsError, loadCollections, updateCollection, deleteCollection } = useCollectionsData();
   const [session, setSession] = useState<Session>(null);
   const [categoryId, setCategoryId] = useState<number | null>(null);
@@ -25,8 +27,8 @@ export function CollectionSettings({ isAdmin, onStatusChange }: CollectionSettin
 
   function close() { setSession(null); setEditorStatus({ dirty: false, pending: false }); }
 
-  function remove(collection: Collection) {
-    if (!window.confirm(`Delete "${collection.name}"? All items and categories within it will be permanently deleted.`)) return;
+  async function remove(collection: Collection) {
+    if (!await ask(`Delete "${collection.name}"? All items and categories within it will be permanently deleted.`, { title: 'Delete Collection', action: 'Delete', danger: true })) return;
     // The domain operation updates the shared collection cache after success.
     void removal.run(() => deleteCollection(collection.collectionId), 'Failed to delete collection');
   }

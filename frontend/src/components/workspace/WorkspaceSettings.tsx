@@ -1,3 +1,4 @@
+import { useConfirmation } from '../../contexts/useConfirmation';
 import { useState } from 'react';
 import { workspacesApi } from '../../api';
 import { WorkspaceRole, type WorkspaceMembership } from '../../utils/types';
@@ -20,6 +21,7 @@ interface WorkspaceSettingsProps {
 }
 
 export function WorkspaceSettings({ memberships, activeWorkspaceId, onCreated, onStatusChange }: WorkspaceSettingsProps) {
+  const ask = useConfirmation();
   const [creating, setCreating] = useState(false);
   const [editing, setEditing] = useState<number | null>(null);
   const [deleting, setDeleting] = useState<number | null>(null);
@@ -29,7 +31,7 @@ export function WorkspaceSettings({ memberships, activeWorkspaceId, onCreated, o
   const actions = useWorkspaceSettings(workspacesApi, {
     changes,
     refresh: () => refetch({ throwOnError: true, endSessionIfAnonymous: true }),
-    confirmDiscard: () => window.confirm('You have unsaved changes. Discard them?'),
+    confirmDiscard: () => ask('You have unsaved changes. Discard them?'),
   });
   const pending = actions.pending || state.pending || state.recovery || state.leaving || editorStatus.pending;
   useEditorStatus(editorStatus.dirty, pending, onStatusChange);
@@ -67,8 +69,8 @@ export function WorkspaceSettings({ memberships, activeWorkspaceId, onCreated, o
           <div className="settings-workspace-card__actions">
             {admin && <button type="button" className="settings-workspace-card__button" aria-label={`Edit ${workspace.workspaceName}`} disabled={pending} onClick={() => setEditing(workspace.workspaceId)}>Edit</button>}
             {!current && <button type="button" className="settings-workspace-card__button" aria-label={`Switch to ${workspace.workspaceName}`} disabled={pending} onClick={() => { void actions.switchTo(workspace.workspaceId); }}>Switch</button>}
-            {memberships.length > 1 && !admin && <button type="button" className="settings-workspace-card__button settings-workspace-card__button--danger" aria-label={`Leave ${workspace.workspaceName}`} disabled={pending} onClick={() => {
-              if (window.confirm(`Are you sure you want to leave "${workspace.workspaceName}"? You will lose access to all data in this workspace.`)) void actions.leave(workspace.workspaceId);
+            {memberships.length > 1 && !admin && <button type="button" className="settings-workspace-card__button settings-workspace-card__button--danger" aria-label={`Leave ${workspace.workspaceName}`} disabled={pending} onClick={async () => {
+              if (await ask(`Are you sure you want to leave "${workspace.workspaceName}"? You will lose access to all data in this workspace.`, { title: 'Leave Workspace', action: 'Leave Workspace', danger: true })) void actions.leave(workspace.workspaceId);
             }}>Leave</button>}
             {admin && <button type="button" className="settings-workspace-card__button settings-workspace-card__button--danger"
               aria-label={`Delete ${workspace.workspaceName}`} disabled={pending} onClick={() => setDeleting(workspace.workspaceId)}>Delete</button>}

@@ -1,12 +1,13 @@
 import React from 'react';
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { afterEach, describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createMemoryRouter, RouterProvider } from 'react-router-dom';
 import App from '../src/App';
 import CollectionView from '../src/views/CollectionView';
-import CategoryView from '../src/views/CategoryView';
-import ItemView from '../src/views/ItemView';
+import CollectionManagerView from '../src/views/CollectionManagerView';
+import { bulkUpdatesApi } from '../src/api/bulkUpdates';
+import { itemsApi } from '../src/api/items';
 import { useCollectionsData as useDataHook } from '../src/contexts/useData';
 import { useUser } from '../src/contexts/useUser';
 import { useToast } from '../src/contexts/useToast';
@@ -52,10 +53,7 @@ vi.mock('../src/contexts/usePublish', () => ({
 function renderWithRouter(initialRoute = '/collections') {
   const router = createMemoryRouter([{ path: '/', element: <App />, children: [
     { path: 'collections', element: <CollectionView /> },
-    { path: 'collections/:collectionId/manage', element: <h1>Collection manager</h1> },
-    { path: 'collections/:collectionId', element: <CategoryView /> },
-    { path: 'collections/:collectionId/categories/:categoryId', element: <CategoryView /> },
-    { path: 'collections/:collectionId/items/:itemId', element: <ItemView /> },
+    { path: 'collections/:collectionId/manage', element: <CollectionManagerView /> },
   ] }, { path: '/settings', element: <h1>Workspace settings</h1> }], { initialEntries: [initialRoute] });
   return { ...render(<RouterProvider router={router} />), router };
 }
@@ -108,7 +106,7 @@ describe('App with Router', () => {
     collectionsLoading: false,
     collectionsError: null,
     loadCollections: vi.fn(),
-    currentCollection: null,
+    currentCollection: mockCollections[0],
     setCurrentCollection: vi.fn(),
     categories: mockCategories,
     categoriesLoading: false,
@@ -118,7 +116,7 @@ describe('App with Router', () => {
     itemDetails: new Map(mockItems.map(item => [item.id!, item])),
     itemsLoading: false,
     itemsError: null,
-    loadItemsForCategory: vi.fn(),
+    loadItemsForCollection: vi.fn(),
     loadItemById: vi.fn(async () => null),
     addItem: vi.fn(async () => 3),
     updateItem: vi.fn(async () => {}),
@@ -185,6 +183,8 @@ describe('App with Router', () => {
 
   beforeEach(() => {
     vi.clearAllMocks();
+    vi.spyOn(bulkUpdatesApi, 'getCollectionStatus').mockResolvedValue(null);
+    vi.spyOn(itemsApi, 'recordView').mockResolvedValue(undefined);
     (useData as ReturnType<typeof vi.fn>).mockReturnValue(mockDataContext);
     (useUser as ReturnType<typeof vi.fn>).mockReturnValue(mockUserWithSlug);
     (useToast as ReturnType<typeof vi.fn>).mockReturnValue({
@@ -193,6 +193,8 @@ describe('App with Router', () => {
       dismissToast: vi.fn(),
     });
   });
+
+  afterEach(() => vi.restoreAllMocks());
 
   describe('routing', () => {
     it('should render collections page at /collections', () => {
@@ -219,7 +221,7 @@ describe('App with Router', () => {
         currentCollection: mockCollections[0],
       });
 
-      renderWithRouter('/collections/1');
+      renderWithRouter('/collections');
 
       expect(screen.getByText('Test Collection')).toBeInTheDocument();
     });
@@ -229,12 +231,14 @@ describe('App with Router', () => {
     it('should load collection data when navigating directly to collection', () => {
       (useData as ReturnType<typeof vi.fn>).mockReturnValue({
         ...mockDataContext,
-        currentCollection: mockCollections[0],
+        currentCollection: null,
       });
 
-      renderWithRouter('/collections/1');
+      renderWithRouter('/collections/1/manage');
 
       expect(mockDataContext.loadCollections).toHaveBeenCalled();
+      expect(mockDataContext.setCurrentCollection).toHaveBeenCalledWith(mockCollections[0]);
+      expect(mockDataContext.loadCategoriesForCollection).toHaveBeenCalledWith(1);
     });
 
     it('should load category items when navigating directly to category', () => {
@@ -243,9 +247,9 @@ describe('App with Router', () => {
         currentCollection: mockCollections[0],
       });
 
-      renderWithRouter('/collections/1/categories/1');
+      renderWithRouter('/collections/1/manage?category=1');
 
-      expect(screen.getByText('Test Collection')).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: 'Test Item 1' })).toBeInTheDocument();
     });
 
     it('should load item when navigating directly to item', () => {
@@ -254,9 +258,9 @@ describe('App with Router', () => {
         currentCollection: mockCollections[0],
       });
 
-      renderWithRouter('/collections/1/items/1');
+      renderWithRouter('/collections/1/manage?item=1');
 
-      expect(screen.getByText('Test Collection')).toBeInTheDocument();
+      expect(screen.getByRole('textbox', { name: 'Name' })).toHaveValue('Test Item 1');
     });
   });
 
@@ -284,7 +288,7 @@ describe('App with Router', () => {
         currentCollection: mockCollections[0],
       });
 
-      renderWithRouter('/collections/1');
+      renderWithRouter('/collections/1/manage');
 
       expect(screen.getByRole('heading', { level: 1, name: 'Test Collection' })).toBeInTheDocument();
     });
@@ -299,7 +303,7 @@ describe('App with Router', () => {
         currentCollection: mockCollections[0],
       });
 
-      renderWithRouter('/collections/1');
+      renderWithRouter('/collections/1/manage');
 
       expect(screen.getByText('\u2190 All Collections')).toBeInTheDocument();
     });

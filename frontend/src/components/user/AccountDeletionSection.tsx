@@ -1,3 +1,4 @@
+import { useConfirmation } from '../../contexts/useConfirmation';
 import '../../styles/components/AccountDeletionSection.css';
 import { useState } from 'react';
 import { DeletionConfirmationModal } from '../common/DeletionConfirmationModal';
@@ -16,11 +17,12 @@ interface AccountDeletionSectionProps {
 }
 
 export function AccountDeletionSection({ onDeleted, onStatusChange }: AccountDeletionSectionProps) {
+  const ask = useConfirmation();
   const { refetch } = useUser();
   const { changes, state, managed } = useSessionChanges();
   const gateway = createAccountDeletionGateway(accountApi, changes,
     () => refetch({ throwOnError: true, endSessionIfAnonymous: true }),
-    () => window.confirm('You have unsaved changes. Discard them?'));
+    () => ask('You have unsaved changes. Discard them?'));
   const busy = state.pending || state.recovery || state.leaving;
   useEditorStatus(false, busy, onStatusChange);
   const [info, setInfo] = useState<UserDeletionInfo | null>(null);

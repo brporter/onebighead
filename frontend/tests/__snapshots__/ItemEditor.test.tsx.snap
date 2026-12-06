@@ -46,11 +46,11 @@ exports[`ItemEditor > snapshots > should render edit mode 1`] = `
     },
     {
       "disabled": false,
-      "label": "Save Changes",
+      "label": "Cancel",
     },
     {
       "disabled": false,
-      "label": "Cancel",
+      "label": "Save Changes",
     },
   ],
   "fieldGroups": [
@@ -75,12 +75,12 @@ exports[`ItemEditor > snapshots > should render new item mode 1`] = `
       "label": "+ Add Image",
     },
     {
-      "disabled": true,
-      "label": "Create Item",
-    },
-    {
       "disabled": false,
       "label": "Cancel",
+    },
+    {
+      "disabled": true,
+      "label": "Create Item",
     },
   ],
   "fieldGroups": [
@@ -105,12 +105,12 @@ exports[`ItemEditor > user flag selector > should render snapshot for new item w
       "label": "+ Add Image",
     },
     {
-      "disabled": true,
-      "label": "Create Item",
-    },
-    {
       "disabled": false,
       "label": "Cancel",
+    },
+    {
+      "disabled": true,
+      "label": "Create Item",
     },
   ],
   "fieldGroups": [
@@ -168,11 +168,11 @@ exports[`ItemEditor > user flag selector > should render snapshot with Have flag
     },
     {
       "disabled": false,
-      "label": "Save Changes",
+      "label": "Cancel",
     },
     {
       "disabled": false,
-      "label": "Cancel",
+      "label": "Save Changes",
     },
   ],
   "fieldGroups": [
@@ -230,11 +230,11 @@ exports[`ItemEditor > user flag selector > should render snapshot with Want flag
     },
     {
       "disabled": false,
-      "label": "Save Changes",
+      "label": "Cancel",
     },
     {
       "disabled": false,
-      "label": "Cancel",
+      "label": "Save Changes",
     },
   ],
   "fieldGroups": [
@@ -292,11 +292,11 @@ exports[`ItemEditor > user flag selector > should render snapshot with user flag
     },
     {
       "disabled": false,
-      "label": "Save Changes",
+      "label": "Cancel",
     },
     {
       "disabled": false,
-      "label": "Cancel",
+      "label": "Save Changes",
     },
   ],
   "fieldGroups": [

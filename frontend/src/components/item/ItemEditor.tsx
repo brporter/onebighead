@@ -1,3 +1,4 @@
+import { useConfirmation } from '../../contexts/useConfirmation';
 import { useCallback, useState } from 'react';
 import { useEditorStatus, type EditorStatus, type EditorStatusListener } from '../../data/shared/useEditorStatus';
 import PropertyEditor from './PropertyEditor';
@@ -9,6 +10,7 @@ import { createEmptyItem } from '../../utils/itemUtils';
 import { createItemDraft, itemFromDraft, sameItemDraft, type ItemDraft } from '../../data/items/itemDraft';
 import { useAsyncAction } from '../../utils/useAsyncAction';
 import { ContentState } from '../common/ContentState';
+import { ModalDialog } from '../common/ModalDialog';
 import '../../styles/components/ItemEditor.css';
 
 interface ItemEditorProps {
@@ -39,11 +41,13 @@ function ItemEditorForm({
   onStatusChange,
   inline = false,
 }: ItemEditorProps) {
+  const ask = useConfirmation();
   const [original] = useState<ItemDraft>(() => createItemDraft(item ?? {
       ...createEmptyItem(null, collection!.collectionId, collection!.workspaceId),
       properties: initialProperties ?? [],
   }));
   const [formData, setFormData] = useState(original);
+  const [confirmingDelete, setConfirmingDelete] = useState(false);
 
   const isNew = formData.id === null;
   const action = useAsyncAction();
@@ -53,8 +57,8 @@ function ItemEditorForm({
   const dirty = !sameItemDraft(original, formData);
   useEditorStatus(dirty, pending, onStatusChange);
 
-  function handleCancel() {
-    if (pending || (dirty && !window.confirm('You have unsaved changes. Discard them?'))) return;
+  async function handleCancel() {
+    if (pending || (dirty && !await ask('You have unsaved changes. Discard them?'))) return;
     onCancel();
   }
 
@@ -63,9 +67,8 @@ function ItemEditorForm({
   }
 
   function handleDelete() {
-    if (window.confirm(`Are you sure you want to delete "${item!.name}"?`)) {
-      void action.run(() => onDelete!(formData.id!), 'Unable to delete item');
-    }
+    setConfirmingDelete(false);
+    void action.run(() => onDelete!(formData.id!), 'Unable to delete item');
   }
 
   const classification = <CategorySelector
@@ -104,28 +107,29 @@ function ItemEditorForm({
         </div> : nameField}
         {inline && properties}
 
-        <div className="detail__field">
-          <label htmlFor="item-summary" className="detail__label">Summary</label>
-          <input
-            id="item-summary"
-            type="text"
-            className="detail__input"
-            value={formData.summary}
-            onChange={(e) => handleFieldChange('summary', e.target.value)}
-            placeholder="Brief summary"
-          />
-        </div>
-
-        <div className="detail__field">
-          <label htmlFor="item-description" className="detail__label">Description</label>
-          <textarea
-            id="item-description"
-            className="detail__textarea"
-            value={formData.description}
-            onChange={(e) => handleFieldChange('description', e.target.value)}
-            placeholder="Full description"
-            rows={4}
-          />
+        <div className="item-editor__description-fields">
+          <div className="detail__field">
+            <label htmlFor="item-summary" className="detail__label">Summary</label>
+            <input
+              id="item-summary"
+              type="text"
+              className="detail__input"
+              value={formData.summary}
+              onChange={(e) => handleFieldChange('summary', e.target.value)}
+              placeholder="Brief summary"
+            />
+          </div>
+          <div className="detail__field">
+            <label htmlFor="item-description" className="detail__label">Description</label>
+            <textarea
+              id="item-description"
+              className="detail__textarea"
+              value={formData.description}
+              onChange={(e) => handleFieldChange('description', e.target.value)}
+              placeholder="Full description"
+              rows={4}
+            />
+          </div>
         </div>
 
         {!inline && classification}
@@ -174,32 +178,45 @@ function ItemEditorForm({
         </fieldset>
 
         <div className="detail__actions">
-          <button
-            type="submit"
-            className="detail__btn detail__btn--primary"
-            disabled={!formData.name.trim()}
-          >
-            {isNew ? 'Create Item' : 'Save Changes'}
-          </button>
-          <button
-            type="button"
-            className="detail__btn detail__btn--secondary"
-            onClick={handleCancel}
-          >
-            Cancel
-          </button>
           {!isNew && onDelete && (
             <button
               type="button"
               className="detail__btn detail__btn--danger"
-              onClick={handleDelete}
+              onClick={() => setConfirmingDelete(true)}
             >
               Delete
             </button>
           )}
+          <div className="item-editor__submit-actions">
+            <button
+              type="button"
+              className="detail__btn detail__btn--secondary"
+              onClick={handleCancel}
+            >
+              Cancel
+            </button>
+            <button
+              type="submit"
+              className="detail__btn detail__btn--primary"
+              disabled={!formData.name.trim()}
+            >
+              {isNew ? 'Create Item' : 'Save Changes'}
+            </button>
+          </div>
         </div>
         </fieldset>
       </form>
+      {confirmingDelete && <ModalDialog label="Delete Item" onClose={() => setConfirmingDelete(false)}>
+        <div className="modal">
+          <div className="modal__header"><h2 className="modal__title">Delete Item</h2></div>
+          <div className="modal__body"><p>Delete “{item!.name}”? This action cannot be undone.</p></div>
+          <div className="modal__footer">
+            <button type="button" className="modal__button modal__button--secondary"
+              onClick={() => setConfirmingDelete(false)}>Cancel</button>
+            <button type="button" className="modal__button modal__button--danger" onClick={handleDelete}>Delete</button>
+          </div>
+        </div>
+      </ModalDialog>}
     </section>
   );
 }

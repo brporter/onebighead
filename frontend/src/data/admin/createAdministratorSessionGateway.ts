@@ -1,4 +1,4 @@
-import type { SessionChanges } from '../auth/SessionChanges';
+import type { ConfirmDiscard, SessionChanges } from '../auth/SessionChanges';
 import type { AdminUsersPort } from './useAdminUsers';
 import type { AdminWorkspacesPort } from './useAdminWorkspaces';
 import { runSessionMutation } from '../auth/runSessionMutation';
@@ -10,7 +10,7 @@ export function createAdministratorSessionGateway(
   gateway: AdministratorSessionPort,
   changes: SessionChanges,
   refresh: () => Promise<void>,
-  confirmDiscard: () => boolean,
+  confirmDiscard: ConfirmDiscard,
 ): AdministratorSessionPort {
   const mutate = <T>(change: () => Promise<T>, failure: string, cancelled: string) =>
     runSessionMutation({ changes, kind: 'account', change, refresh, confirmDiscard, failure, cancelled });

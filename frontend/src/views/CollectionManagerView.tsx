@@ -88,7 +88,6 @@ function CollectionManager({ collection, categories, showAllCollections, reorder
   const onCategories = phone && categoryParam === null && itemParam === null;
   const editing = itemParam !== null;
   const [categoryCollapsed, collapseCategories] = useState(false);
-  const [inventoryCollapsed, collapseInventory] = useState(false);
   const [categoryEditor, setCategoryEditor] = useState<Category | null | undefined>(undefined);
   const [savedFilters, setFilters] = useState<{
     category: string | null; search: string; visibility: InventoryVisibility; order: InventoryOrder;
@@ -200,9 +199,9 @@ function CollectionManager({ collection, categories, showAllCollections, reorder
 
   return <div className="collection-manager" data-viewport={viewport} data-categories-collapsed={categoryCollapsed}>
     <CollectionHeader collection={collection} showAllCollections={showAllCollections}
-      actions={<><Link to={`/collections/${collectionId}`}>Overview</Link>{collection.effectiveIsPublic ?
+      actions={collection.effectiveIsPublic ?
         <PublicBadge effectiveIsPublic onUnpublish={() => requestUnpublish([{ type: 'collection', id: collectionId }])} /> :
-        <PublishButton onPublish={() => requestPublish([{ type: 'collection', id: collectionId }])} />}</>} />
+        <PublishButton onPublish={() => requestPublish([{ type: 'collection', id: collectionId }])} />} />
     <div className="collection-manager__layout">
       {!phone && <ManagerPane name="Categories" className="collection-manager__category-pane" collapsed={categoryCollapsed}
         onToggle={() => collapseCategories(value => !value)}>{categoryNavigation}</ManagerPane>}
@@ -212,31 +211,23 @@ function CollectionManager({ collection, categories, showAllCollections, reorder
         {categoryAction.error && <p role="alert">{categoryAction.error}</p>}
         {previewError && <ContentState kind="error" title="Item saved; related items could not be checked">{previewError}</ContentState>}
         {onCategories ? <>{categoryNavigation}<MobileAppLinks /></> :
-          !editing && categoryParam !== null && categoryParam !== 'all' && !category ?
+          (!editing || creating) && categoryParam !== null && categoryParam !== 'all' && !category ?
             <ContentState kind="error" title="Category not found"
               action={<button type="button" onClick={() => setParams({})}>Categories</button>} /> :
           <>
-            {phone && !editing && <button type="button" onClick={() => setParams({})}>← Categories</button>}
-            {editing && <div className="collection-manager__toolbar">
-              <button type="button" onClick={backToInventory}>{phone ? '← Inventory' : '← Full inventory'}</button>
-            </div>}
+            {phone && !editing && <button type="button" className="btn btn--secondary collection-manager__categories-back"
+              onClick={() => setParams({})}>← Categories</button>}
             {inventoryReady && itemLoadError}
             {!inventoryReady && itemLoadError ? itemLoadError :
               !inventoryReady && itemsLoading ?
                 <ContentState kind="loading" title="Loading items…" /> :
               !editing ? inventory :
-              <div className="collection-manager__editor-layout" data-inventory-collapsed={inventoryCollapsed}>
-                {!phone && <ManagerPane name="Inventory" className="collection-manager__reference" collapsed={inventoryCollapsed}
-                  onToggle={() => collapseInventory(value => !value)}>
-                  <InventoryReference items={filtered} title={title} selected={itemId} onSelect={openItem} onAdd={() => openItem('new')} />
-                </ManagerPane>}
-                <div className="collection-manager__editor">
-                  {creating ? <CreateManagedItem key={categoryId} collection={collection} categoryId={categoryId} categories={categories}
-                    onSave={saveItem} onCancel={() => completeNavigation(backToInventory)} onStatus={reportStatus} /> :
-                    selectedItem ? <ManagedItemEditor key={selectedItem.id} item={selectedItem} categories={categories} collection={collection}
-                      onSave={saveItem} onDelete={removeItem} onCancel={() => completeNavigation(backToInventory)} onStatusChange={reportStatus} /> :
-                      <ContentState kind="error" title="Item not found" />}
-                </div>
+              <div className="collection-manager__editor">
+                {creating ? <CreateManagedItem key={categoryId} collection={collection} categoryId={categoryId} categories={categories}
+                  onSave={saveItem} onCancel={() => completeNavigation(backToInventory)} onStatus={reportStatus} /> :
+                  selectedItem ? <ManagedItemEditor key={selectedItem.id} item={selectedItem} categories={categories} collection={collection}
+                    onSave={saveItem} onDelete={removeItem} onCancel={() => completeNavigation(backToInventory)} onStatusChange={reportStatus} /> :
+                    <ContentState kind="error" title="Item not found" />}
               </div>}
           </>}
       </main>
@@ -280,23 +271,4 @@ function CreateManagedItem({ collection, categories, categoryId, onSave, onCance
     properties: template.properties };
   return <ItemEditor inline item={item} categories={categories} collection={collection} onSave={onSave}
     onCancel={onCancel} onStatusChange={onStatus} />;
-}
-
-function InventoryReference({ items, title, selected, onSelect, onAdd }: {
-  items: InventoryItem[];
-  title: string;
-  selected: number | null;
-  onSelect: (id: number) => void;
-  onAdd: () => void;
-}) {
-  const [query, setQuery] = useState('');
-  const matches = items.filter(item => item.name.toLowerCase().includes(query.trim().toLowerCase()));
-  return <>
-    <div className="collection-manager__pane-heading"><h2>Inventory</h2><button type="button" className="btn btn--primary" onClick={onAdd}>+ Item</button></div>
-    <p className="collection-manager__muted">{title} · {matches.length} items</p>
-    <input type="search" aria-label="Find in inventory" placeholder="Find an item" value={query} onChange={event => setQuery(event.target.value)} />
-    {matches.length ? <ul className="collection-manager__reference-items">{matches.map(item => <li key={item.id}>
-      <button type="button" aria-current={item.id === selected} onClick={() => onSelect(item.id)}>{item.name}</button>
-    </li>)}</ul> : <p>No matching items.</p>}
-  </>;
 }

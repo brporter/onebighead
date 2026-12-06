@@ -13,9 +13,7 @@ function RoutePage({ name }: { name: string }) {
 vi.mock('../src/contexts/useUser', () => ({ useUser: vi.fn() }));
 vi.mock('../src/App', () => ({ default: () => <main aria-label="Workspace"><Outlet /></main> }));
 vi.mock('../src/views/CollectionView', () => ({ default: () => <RoutePage name="Collections" /> }));
-vi.mock('../src/views/CategoryView', () => ({ default: () => <RoutePage name="Category" /> }));
 vi.mock('../src/views/CollectionManagerView', () => ({ default: () => <RoutePage name="Manage collection" /> }));
-vi.mock('../src/views/ItemView', () => ({ default: () => <RoutePage name="Item" /> }));
 vi.mock('../src/views/InvitationView', () => ({ default: () => <RoutePage name="Invitation" /> }));
 vi.mock('../src/views/SetupView', () => ({ default: () => <RoutePage name="Setup" /> }));
 vi.mock('../src/views/SettingsView', () => ({ default: () => <RoutePage name="Settings" /> }));
@@ -57,10 +55,7 @@ describe('application routes', () => {
 
   it.each([
     ['/collections', 'Collections', {}],
-    ['/collections/42', 'Category', { collectionId: '42' }],
     ['/collections/42/manage', 'Manage collection', { collectionId: '42' }],
-    ['/collections/42/categories/8', 'Category', { collectionId: '42', categoryId: '8' }],
-    ['/collections/42/items/9', 'Item', { collectionId: '42', itemId: '9' }],
     ['/setup', 'Setup', {}],
     ['/join/invitation-id', 'Invitation', { invitationId: 'invitation-id' }],
     ['/settings', 'Settings', {}],
@@ -72,6 +67,19 @@ describe('application routes', () => {
     show(path);
     expect(await screen.findByRole('heading', { name: heading })).toBeInTheDocument();
     expect(JSON.parse(screen.getByTestId('route-params').textContent!)).toEqual(params);
+  });
+
+  it.each([
+    ['/collections/42', '', ''],
+    ['/collections/42/categories/8?from=search#inventory', '?from=search&category=8', '#inventory'],
+    ['/collections/42/items/9', '?item=9', ''],
+    ['/collections/42/items/new', '?item=new', ''],
+    ['/collections/42/items/new?categoryId=8', '?item=new&category=8', ''],
+  ])('opens the collection manager from %s', async (path, search, hash) => {
+    const memory = show(path);
+    expect(await screen.findByRole('heading', { name: 'Manage collection' })).toBeInTheDocument();
+    expect(memory.state.location).toMatchObject({ pathname: '/collections/42/manage', search, hash });
+    expect(memory.state.historyAction).toBe('REPLACE');
   });
 
   it.each([

@@ -345,22 +345,6 @@ body {
   }
 }
 
-/* --------------------------------------------------------------------------
-   View-Based Visibility (Mobile)
-   -------------------------------------------------------------------------- */
-
-.app[data-view="items"] .app__sidebar,
-.app[data-view="detail"] .app__sidebar,
-.app[data-view="settings"] .app__sidebar {
-  display: none;
-}
-
-.app[data-view="items"] .app__content,
-.app[data-view="detail"] .app__content,
-.app[data-view="settings"] .app__content {
-  display: block;
-}
-
 /* ==========================================================================
    Shared Component Styles
    ========================================================================== */
@@ -441,17 +425,6 @@ body {
 }
 
 /* Button Variants */
-.btn--primary {
-  background: var(--color-primary);
-  border-color: var(--color-primary);
-  color: var(--color-primary-text);
-}
-
-.btn--primary:hover:not(:disabled) {
-  background: var(--color-primary-hover);
-  border-color: var(--color-primary-hover);
-}
-
 .btn--secondary {
   background: var(--color-surface);
   border-color: var(--color-border-strong);
@@ -1044,12 +1017,14 @@ body {
   cursor: not-allowed;
 }
 
+.btn--primary,
 .detail__btn--primary {
   background: var(--color-primary);
   color: var(--color-primary-text);
   border-color: var(--color-primary);
 }
 
+.btn--primary:hover:not(:disabled),
 .detail__btn--primary:hover:not(:disabled) {
   background: var(--color-primary-hover);
   border-color: var(--color-primary-hover);
@@ -1070,7 +1045,6 @@ body {
   background: var(--color-danger);
   color: var(--color-primary-text);
   border-color: var(--color-danger);
-  margin-left: auto;
 }
 
 .detail__btn--danger:hover:not(:disabled) {
@@ -1600,45 +1574,45 @@ body {
 }
 
 .site-header__actions {
+  --header-action-size: max(2.75rem, var(--control-height));
   display: flex;
   align-items: center;
   gap: var(--space-sm);
 }
 
-.site-header .userButton,
-.site-header .support-link {
+.site-header__actions :is(.gallery-link, .support-link, .userButton) {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  block-size: var(--header-action-size);
+  padding-block: 0;
+  border: 1px solid var(--header-nav-bg);
+  border-radius: var(--radius-md);
   color: var(--color-primary-text);
   background: var(--header-nav-bg-muted);
-  border-color: var(--header-nav-bg);
+  font-size: 0.85rem;
+  font-weight: 500;
+  line-height: 1;
+  text-decoration: none;
+  white-space: nowrap;
 }
 
-.site-header :is(.userButton, .support-link):hover:enabled {
-  color: var(--color-primary-text);
+.site-header__actions :is(.gallery-link, .support-link, .userButton):hover:not(:disabled) {
   background: var(--header-nav-bg);
   border-color: currentColor;
 }
 
-/* Gallery link in header */
-.gallery-link {
-  display: flex;
-  align-items: center;
-  gap: var(--space-xs);
-  min-height: var(--control-height);
-  font-size: 0.85rem;
-  color: var(--color-primary-text);
-  text-decoration: none;
-  padding: var(--space-xs) var(--space-sm);
-  border-radius: var(--radius-md);
-  border: 1px solid transparent;
-  background: none;
-  cursor: pointer;
-  font-family: inherit;
-  white-space: nowrap;
+.site-header__actions :is(.support-link--icon, .userButton--icon) {
+  inline-size: var(--header-action-size);
+  padding-inline: 0;
 }
 
-.gallery-link:hover {
-  color: var(--color-primary-text);
-  background: var(--header-nav-bg);
+/* Gallery link in header */
+.gallery-link {
+  gap: var(--space-xs);
+  padding-inline: var(--space-sm);
+  cursor: pointer;
+  font-family: inherit;
 }
 
 .gallery-link__icon {

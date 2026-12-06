@@ -9,6 +9,7 @@ import { ToastProvider } from './contexts/ToastContext';
 import { PublishProvider } from './contexts/PublishContext';
 import { ToastContainer } from './components/common';
 import { PublishApp } from './components/common/PublishApp';
+import { ConfirmationProvider } from './contexts/ConfirmationProvider';
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
@@ -16,7 +17,7 @@ createRoot(document.getElementById('root')!).render(
       <WorkspaceSession navigate={router.navigate}>
         <ToastProvider>
           <PublishProvider>
-            <RouterProvider router={router} />
+            <ConfirmationProvider><RouterProvider router={router} /></ConfirmationProvider>
             <PublishApp />
             <ToastContainer />
           </PublishProvider>
