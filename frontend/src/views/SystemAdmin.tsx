@@ -1,3 +1,4 @@
+import { useConfirmation } from '../contexts/useConfirmation';
 import { useId, useState } from 'react';
 import { Navigate, useNavigate } from 'react-router-dom';
 import { useUser } from '../contexts/useUser';
@@ -30,6 +31,7 @@ export default function SystemAdmin() {
 }
 
 function AdminDashboard({ currentUserId }: { currentUserId: number }) {
+  const ask = useConfirmation();
   const { logout, refetch } = useUser();
   const navigate = useNavigate();
   const [active, setActive] = useState<AdminSection>('workspaces');
@@ -38,11 +40,11 @@ function AdminDashboard({ currentUserId }: { currentUserId: number }) {
   const signOut = useSignOut({ logout, refetch }, () => window.location.assign('/'));
   const sessionGateway = createAdministratorSessionGateway(
     adminApi, signOut.changes, () => refetch({ throwOnError: true }),
-    () => window.confirm('You have unsaved changes. Discard them?'),
+    () => ask('You have unsaved changes. Discard them?'),
   );
   const panelId = useId();
-  const leave = (action: () => void) => {
-    if (!status.dirty || window.confirm('Discard unsaved changes?')) action();
+  const leave = async (action: () => void) => {
+    if (!status.dirty || await ask('Discard unsaved changes?')) action();
   };
 
   return <div className="system-admin">

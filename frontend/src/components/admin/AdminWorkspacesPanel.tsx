@@ -1,8 +1,10 @@
+import { useConfirmation } from '../../contexts/useConfirmation';
 import { useAdminWorkspaces, type AdminWorkspacesPort } from '../../data/admin/useAdminWorkspaces';
 import { AdminResource } from './AdminResource';
 import { useEditorStatus, type EditorStatusListener } from '../../data/shared/useEditorStatus';
 
 export function AdminWorkspacesPanel({ gateway, onStatusChange }: { gateway: AdminWorkspacesPort; onStatusChange?: EditorStatusListener }) {
+  const ask = useConfirmation();
   const resource = useAdminWorkspaces(gateway);
   useEditorStatus(false, resource.pending, onStatusChange);
   const workspaces = resource.data ?? [];
@@ -17,8 +19,8 @@ export function AdminWorkspacesPanel({ gateway, onStatusChange }: { gateway: Adm
           <tbody>{workspaces.map(workspace => <tr key={workspace.workspaceId}>
             <th scope="row">{workspace.name}</th><td>{workspace.userCount}</td><td>{workspace.collectionCount}</td><td>{workspace.itemCount}</td><td>{workspace.imageCount}</td><td>{new Date(workspace.createdAt).toLocaleDateString()}</td>
             <td><button type="button" className="admin-panel__button admin-panel__button--danger" disabled={resource.pending}
-              aria-label={`Delete workspace ${workspace.name}`} onClick={() => {
-                if (window.confirm(`Permanently delete workspace "${workspace.name}" and its collections, items and memberships?`)) void resource.remove(workspace.workspaceId);
+              aria-label={`Delete workspace ${workspace.name}`} onClick={async () => {
+                if (await ask(`Permanently delete workspace "${workspace.name}" and its collections, items and memberships?`, { title: 'Delete Workspace', action: 'Delete', danger: true })) void resource.remove(workspace.workspaceId);
               }}>Delete</button></td>
           </tr>)}</tbody>
         </table>

@@ -1,3 +1,4 @@
+import { useConfirmation } from '../../contexts/useConfirmation';
 import { useTeamMembers } from '../../data/team/useTeamMembers';
 import type { TeamPort } from '../../data/team/ports';
 import { teamRemovalConfirmation } from '../../data/team/teamPolicy';
@@ -17,6 +18,7 @@ interface TeamManagementProps {
 }
 
 export function TeamManagement({ currentUserId, gateway, onStatusChange }: TeamManagementProps) {
+  const ask = useConfirmation();
   const team = useTeamMembers(currentUserId, gateway);
   const invitations = useTeamInvitations(gateway);
   const pending = team.pending || invitations.pending;
@@ -35,8 +37,8 @@ export function TeamManagement({ currentUserId, gateway, onStatusChange }: TeamM
       action={invitations.loading ? undefined : retryInvitations}>{invitations.loadError}</ContentState> : <>
       {invitations.loadError && <ContentState kind="error" title="Unable to refresh invitations" action={retryInvitations}>{invitations.loadError}</ContentState>}
       <PendingInvitations invitations={invitations.invitations} disabled={disabled || invitations.loading}
-        onRenew={invitation => { if (window.confirm('Create a new invitation link? The previous link will stop working.')) void invitations.renew(invitation); }}
-        onCancel={id => { if (window.confirm('Cancel this invitation? Its link will stop working.')) void invitations.cancel(id); }} />
+        onRenew={async invitation => { if (await ask('Create a new invitation link? The previous link will stop working.', { title: 'Renew Invitation Link', action: 'Renew Link' })) void invitations.renew(invitation); }}
+        onCancel={async id => { if (await ask('Cancel this invitation? Its link will stop working.', { title: 'Cancel Invitation', action: 'Cancel Invitation', danger: true })) void invitations.cancel(id); }} />
     </>}
     {team.error && <p className="team-panel__error" role="alert">{team.error}</p>}
     {team.message && <p className="team-panel__notice" role="status">{team.message}</p>}
@@ -48,8 +50,8 @@ export function TeamManagement({ currentUserId, gateway, onStatusChange }: TeamM
       </ContentState>}
       {team.loading && <p className="team-panel__notice" role="status">Refreshing team members…</p>}
       <TeamMemberList users={team.users} currentUserId={currentUserId} disabled={disabled}
-        onRoleChange={team.changeRole} onRemove={member => {
-          if (window.confirm(teamRemovalConfirmation(member))) void team.remove(member.userId);
+        onRoleChange={team.changeRole} onRemove={async member => {
+          if (await ask(teamRemovalConfirmation(member), { title: 'Remove User', action: 'Remove User', danger: true })) void team.remove(member.userId);
         }} />
     </>}
     <div className="team-panel__legend">

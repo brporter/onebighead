@@ -1,3 +1,4 @@
+import { useConfirmation } from '../../contexts/useConfirmation';
 import { useState } from 'react';
 import type { ItemTemplate } from '../../utils/types';
 import type { bulkUpdatesApi } from '../../api/bulkUpdates';
@@ -18,6 +19,7 @@ interface TemplateDefinitionFormProps {
 }
 
 export function TemplateDefinitionForm({ template, commands, previews, onSaved, onDone, onStatusChange }: TemplateDefinitionFormProps) {
+  const ask = useConfirmation();
   const editor = useTemplateDefinition(template, commands, previews, onSaved, onDone);
   const [bulkStatus, setBulkStatus] = useState<EditorStatus>({ dirty: false, pending: false });
   // A committed definition may leave its cancellable preview. Only writes and
@@ -25,8 +27,8 @@ export function TemplateDefinitionForm({ template, commands, previews, onSaved, 
   const pending = (editor.saved === null && editor.saving) || bulkStatus.pending;
   useEditorStatus(editor.dirty, pending, onStatusChange);
 
-  const cancel = () => {
-    if (!editor.dirty || window.confirm('Discard unsaved template changes?')) onDone();
+  const cancel = async () => {
+    if (!editor.dirty || await ask('Discard unsaved template changes?')) onDone();
   };
   if (editor.saved) return <div className="template-form">
     <ContentState kind="empty" title="Template saved">

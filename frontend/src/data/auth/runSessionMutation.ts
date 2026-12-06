@@ -1,10 +1,10 @@
-import type { SessionChangeKind, SessionChanges } from './SessionChanges';
+import type { ConfirmDiscard, SessionChangeKind, SessionChanges } from './SessionChanges';
 import { getErrorMessage } from '../../utils/errorUtils';
 
 export interface SessionMutationContext {
   changes: SessionChanges;
   refresh: () => Promise<void>;
-  confirmDiscard: () => boolean;
+  confirmDiscard: ConfirmDiscard;
 }
 
 /** Preserve typed command results while sharing protection and read-only recovery. */

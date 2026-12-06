@@ -9,7 +9,7 @@ import { UnreadSupportBanner } from './components/support/UnreadSupportBanner';
 import { SiteHeader, SiteFooter } from './components/common';
 
 function AppContent() {
-  const { collections, collectionsLoading, loadCollections, currentCollection } = useCollectionsData();
+  const { collections, collectionsLoading, loadCollections } = useCollectionsData();
 
   const { user } = useUser();
   const navigate = useNavigate();
@@ -38,23 +38,12 @@ function AppContent() {
     );
   }
 
-  // Determine header content based on route - show "Collections" when on collections list or no current collection
-  const isCollectionsList = !currentCollection && (location.pathname === '/collections' || location.pathname === '/' || location.pathname.startsWith('/collections'));
-
-  // Determine mobile view state based on route
-  const pathParts = location.pathname.split('/').filter(Boolean);
-  let mobileView: 'categories' | 'items' | 'detail' | 'settings' | undefined;
-  if (pathParts.includes('items')) {
-    mobileView = 'detail';
-  } else if (pathParts.includes('categories') && pathParts.length >= 4) {
-    // /collections/:id/categories/:categoryId - show items
-    mobileView = 'items';
-  }
+  const isCollectionsList = location.pathname.replace(/\/+$/, '') === '/collections';
 
   const workspaceSlug = user?.activeWorkspace?.slug;
 
   return (
-    <div className="app" data-view={mobileView}>
+    <div className="app">
       <UnreadSupportBanner />
       <SiteHeader>
         {workspaceSlug ? (

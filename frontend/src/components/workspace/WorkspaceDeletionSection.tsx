@@ -1,3 +1,4 @@
+import { useConfirmation } from '../../contexts/useConfirmation';
 import { useCallback, useState } from 'react';
 import { DeletionConfirmationModal } from '../common/DeletionConfirmationModal';
 import { ModalDialog } from '../common/ModalDialog';
@@ -21,6 +22,7 @@ interface WorkspaceDeletionSectionProps {
 
 /** One mounted confirmation owns its statistics, export and session recovery. */
 export function WorkspaceDeletionSection({ workspace, exportAvailable, onClose, refresh, onStatusChange }: WorkspaceDeletionSectionProps) {
+  const ask = useConfirmation();
   const fetchStats = useCallback((signal: AbortSignal) => workspacesApi.getStats(workspace.workspaceId, { signal }), [workspace.workspaceId]);
   const stats = useAsyncData(fetchStats);
   const [exporting, setExporting] = useState(false);
@@ -36,7 +38,7 @@ export function WorkspaceDeletionSection({ workspace, exportAvailable, onClose, 
 
   async function confirm() {
     const outcome = await removeWorkspace(workspace.workspaceId, workspacesApi, {
-      changes, refresh, confirmDiscard: () => window.confirm('You have unsaved changes. Discard them?'),
+      changes, refresh, confirmDiscard: () => ask('You have unsaved changes. Discard them?'),
     });
     if (outcome === 'signed-out') window.location.href = '/';
   }

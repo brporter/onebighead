@@ -81,12 +81,12 @@ it.each(['Cancel', 'Close', 'Escape', 'Backdrop'])('preserves a dirty draft when
     else if (action === 'Backdrop') fireEvent.click(screen.getByRole('dialog'));
     else fireEvent.click(screen.getByRole('button', { name: action }));
   };
-  dismiss();
+  await act(async () => { dismiss(); });
   expect(window.confirm).toHaveBeenLastCalledWith('Discard your unsent support request?');
   expect(onClose).not.toHaveBeenCalled();
   expect(screen.getByRole('textbox', { name: 'Description' })).toHaveValue(' Details ');
   vi.mocked(window.confirm).mockReturnValue(true);
-  dismiss();
+  await act(async () => { dismiss(); });
   expect(onClose).toHaveBeenCalledOnce();
 });
 

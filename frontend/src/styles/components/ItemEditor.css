@@ -12,10 +12,28 @@
 .item-editor__fields .detail__input,
 .item-editor__fields .subcategoryDropdown__select,
 .item-editor__fields .detail__btn,
-.item-editor__fields .propertyEditor__add { min-height: 44px; }
+.item-editor__fields .propertyEditor__add { min-height: max(2.75rem, var(--control-height)); }
 .item-editor__fields .detail__btn { min-width: 44px; }
+
+.item-editor__description-fields {
+  display: grid;
+  gap: inherit;
+}
+
+.item-editor__submit-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: var(--space-sm);
+  margin-inline-start: auto;
+}
+
 @media (max-width: 480px) {
   .detail--editing { padding: var(--space-md); }
   .item-editor__fields .detail__actions { display: grid; grid-template-columns: minmax(0, 1fr); }
-  .item-editor__fields .detail__btn { width: 100%; margin-left: 0; }
+  .item-editor__fields .detail__btn { width: 100%; }
+  .detail--editing:not(.detail--inline) .item-editor__submit-actions {
+    display: grid;
+    margin-inline-start: 0;
+  }
 }

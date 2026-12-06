@@ -61,9 +61,9 @@ export function ManagerCategories({ categories, selected, phone, busy, onSelect,
   }
 
   return <>
-    <div className="collection-manager__pane-heading"><h2>Categories</h2>
-      {!phone && <button type="button" className="btn btn--secondary" disabled={busy} onClick={() => onEdit(null)}>+ Category</button>}
-    </div>
+    <div className="collection-manager__pane-heading"><h2>Categories</h2></div>
+    {!phone && <button type="button" className="btn btn--primary collection-manager__category-add" disabled={busy}
+      onClick={() => onEdit(null)}>+ Category</button>}
     <button type="button" className="collection-manager__category-name" aria-current={selected === null} onClick={() => onSelect(null)}>All items</button>
     <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={finish}>
       <SortableContext items={sortableRows.map(row => row.category.categoryId)} strategy={verticalListSortingStrategy}>

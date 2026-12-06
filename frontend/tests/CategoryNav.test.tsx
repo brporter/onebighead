@@ -46,6 +46,11 @@ describe('CategoryNav', () => {
   }
 
   describe('root level', () => {
+    it('shows an empty state when there are no categories', () => {
+      render(<CategoryNav categories={[]} selectedCategoryId={null} onSelect={vi.fn()} />);
+      expect(screen.getByText('No categories yet')).toBeInTheDocument();
+    });
+
     it('renders root categories', () => {
       const { container } = render(
         <CategoryNav categories={mockCategories} selectedCategoryId={null} onSelect={() => {}} />

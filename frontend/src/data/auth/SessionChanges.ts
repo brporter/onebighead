@@ -2,6 +2,7 @@ import type { EditorStatus } from '../shared/useEditorStatus';
 import { getErrorMessage } from '../../utils/errorUtils';
 
 export type SessionChangeKind = 'workspace' | 'logout' | 'account' | 'account-deletion';
+export type ConfirmDiscard = () => boolean | Promise<boolean>;
 const failureMessages: Record<SessionChangeKind, string> = {
   workspace: 'Unable to switch workspace',
   logout: 'Unable to sign out',
@@ -25,6 +26,7 @@ export class SessionChanges {
   private listeners = new Set<() => void>();
   private state: SessionChangeState = { kind: null, pending: false, recovery: false, leaving: false, error: null };
   private recovery: (() => Promise<boolean>) | null = null;
+  private confirming = false;
 
   getSnapshot = () => this.state;
   subscribe = (listener: () => void) => {
@@ -41,16 +43,23 @@ export class SessionChanges {
     this.listeners.forEach(listener => listener());
   }
 
-  async run(kind: SessionChangeKind, change: () => Promise<unknown>, refresh: () => Promise<void>, confirm: () => boolean, source?: symbol): Promise<boolean> {
-    if (this.state.pending || this.state.recovery || this.state.leaving) return false;
+  async run(kind: SessionChangeKind, change: () => Promise<unknown>, refresh: () => Promise<void>, confirm: ConfirmDiscard, source?: symbol): Promise<boolean> {
+    if (this.confirming || this.state.pending || this.state.recovery || this.state.leaving) return false;
     const statuses = [...this.editors.values()];
     if (statuses.some(status => status.pending)) {
       this.update({ kind, source, error: 'Wait for the current action to finish before changing your session.' });
       return false;
     }
-    if (statuses.some(status => status.dirty) && !confirm()) {
-      this.update({ kind, source, error: null });
-      return false;
+    if (statuses.some(status => status.dirty)) {
+      this.confirming = true;
+      try {
+        if (!(await confirm())) {
+          this.update({ kind, source, error: null });
+          return false;
+        }
+      } finally {
+        this.confirming = false;
+      }
     }
     this.update({ kind, source, pending: true, error: null });
     let changeError: string | null = null;

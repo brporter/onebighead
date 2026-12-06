@@ -1,3 +1,4 @@
+import { useConfirmation } from '../../contexts/useConfirmation';
 import { useId, useState } from 'react';
 import type { Collection } from '../../utils/types';
 import { usePublish } from '../../contexts/usePublish';
@@ -15,6 +16,7 @@ interface CollectionEditorProps {
 }
 
 export function CollectionEditor({ collection, saveCollection, onClose, onStatusChange }: CollectionEditorProps) {
+  const ask = useConfirmation();
   const editor = useCollectionDraft(collection, saveCollection, onClose);
   const { requestPublish, requestUnpublish } = usePublish();
   const [templatesOpen, setTemplatesOpen] = useState(false);
@@ -22,8 +24,8 @@ export function CollectionEditor({ collection, saveCollection, onClose, onStatus
   useEditorStatus(editor.dirty || templatesStatus.dirty, editor.pending || templatesStatus.pending, onStatusChange);
   const id = useId();
 
-  function cancel() {
-    if (!editor.dirty || window.confirm('You have unsaved changes. Discard them?')) onClose();
+  async function cancel() {
+    if (!editor.dirty || await ask('You have unsaved changes. Discard them?')) onClose();
   }
 
   if (templatesOpen) return <CollectionTemplateEditor collection={collection} onClose={() => setTemplatesOpen(false)} onStatusChange={setTemplatesStatus} />;

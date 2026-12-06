@@ -4,12 +4,11 @@ import App from './App';
 import RequireAuth from './components/common/RequireAuth';
 import LoadingFallback from './components/common/LoadingFallback';
 import { NoWorkspaceHandler } from './components/common';
+import CollectionRedirect from './components/collection/CollectionRedirect';
 
 // Lazy load route components for better initial load performance
 const CollectionView = lazy(() => import('./views/CollectionView'));
 const CollectionManagerView = lazy(() => import('./views/CollectionManagerView'));
-const CategoryView = lazy(() => import('./views/CategoryView'));
-const ItemView = lazy(() => import('./views/ItemView'));
 const SetupView = lazy(() => import('./views/SetupView'));
 const SettingsView = lazy(() => import('./views/SettingsView'));
 const SystemAdmin = lazy(() => import('./views/SystemAdmin'));
@@ -56,27 +55,15 @@ export const router = createBrowserRouter([
       },
       {
         path: 'collections/:collectionId',
-        element: (
-          <Suspense fallback={<LoadingFallback />}>
-            <CategoryView />
-          </Suspense>
-        ),
+        element: <CollectionRedirect />,
       },
       {
         path: 'collections/:collectionId/categories/:categoryId',
-        element: (
-          <Suspense fallback={<LoadingFallback />}>
-            <CategoryView />
-          </Suspense>
-        ),
+        element: <CollectionRedirect />,
       },
       {
         path: 'collections/:collectionId/items/:itemId',
-        element: (
-          <Suspense fallback={<LoadingFallback />}>
-            <ItemView />
-          </Suspense>
-        ),
+        element: <CollectionRedirect />,
       },
     ],
   },

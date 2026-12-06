@@ -1,3 +1,4 @@
+import { useConfirmation } from '../../contexts/useConfirmation';
 import { useEffect } from 'react';
 import { useTemplatesData } from '../../contexts/useData';
 import type { Collection, ItemTemplate } from '../../utils/types';
@@ -45,12 +46,13 @@ interface TemplateAssignmentsProps {
 }
 
 function TemplateAssignments({ collectionId, templates, initialIds, commands, onClose, onDirtyChange, onStatusChange }: TemplateAssignmentsProps) {
+  const ask = useConfirmation();
   const assignment = useTemplateAssignments(collectionId, initialIds, commands);
   useEffect(() => { onDirtyChange?.(assignment.dirty); }, [assignment.dirty, onDirtyChange]);
   useEffect(() => () => { onDirtyChange?.(false); }, [onDirtyChange]);
   useEditorStatus(assignment.dirty, assignment.saving, onStatusChange);
-  const cancel = () => {
-    if (assignment.dirty && !window.confirm('You have unsaved changes. Discard them?')) return;
+  const cancel = async () => {
+    if (assignment.dirty && !await ask('You have unsaved changes. Discard them?')) return;
     onClose();
   };
   return <>

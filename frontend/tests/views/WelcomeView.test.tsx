@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { createMemoryRouter, Link, RouterProvider } from 'react-router-dom';
 import WelcomeView from '../../src/views/WelcomeView';
 import UserContext, { type UserContextValue } from '../../src/contexts/UserContext';
@@ -65,7 +65,7 @@ it('protects dirty details during route changes and browser unload, then honors 
   const unload = new Event('beforeunload', { cancelable: true });
   window.dispatchEvent(unload);
   expect(unload.defaultPrevented).toBe(true);
-  fireEvent.click(screen.getByRole('link', { name: 'Leave setup' }));
+  await act(async () => { fireEvent.click(screen.getByRole('link', { name: 'Leave setup' })); });
   expect(router.state.location.pathname).toBe('/welcome');
   expect(confirm).toHaveBeenCalledOnce();
   confirm.mockReturnValue(true);

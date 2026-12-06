@@ -1,3 +1,4 @@
+import { useConfirmation } from '../../contexts/useConfirmation';
 import { useId } from 'react';
 import { useUser } from '../../contexts/useUser';
 import { workspacesApi } from '../../api';
@@ -11,6 +12,7 @@ import './WorkspaceSwitcher.css';
 const source = Symbol('workspace-switcher');
 
 export function WorkspaceSwitcher() {
+  const ask = useConfirmation();
   const { user, refetch } = useUser();
   const { changes, state, managed } = useSessionChanges();
   const isSwitching = state.pending || state.recovery || state.leaving;
@@ -28,7 +30,7 @@ export function WorkspaceSwitcher() {
     await changes.run('workspace', async () => {
       const result = await workspacesApi.switch(workspace.workspaceId);
       if (!result.success) throw new Error('Unable to switch workspace');
-    }, () => refetch({ throwOnError: true }), () => window.confirm('You have unsaved changes. Discard them?'), source);
+    }, () => refetch({ throwOnError: true }), () => ask('You have unsaved changes. Discard them?'), source);
   };
 
   return (

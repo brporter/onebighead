@@ -1,3 +1,4 @@
+import { useConfirmation } from '../../contexts/useConfirmation';
 import { useEffect, useId, useRef } from 'react';
 import type { WorkspaceMembership } from '../../utils/types';
 import { workspacesApi } from '../../api';
@@ -16,6 +17,7 @@ interface WorkspaceEditModalProps {
 }
 
 function WorkspaceEditor({ workspace, onClose, refresh, onSaved, onStatusChange }: Omit<WorkspaceEditModalProps, 'workspace' | 'isOpen'> & { workspace: WorkspaceMembership }) {
+  const ask = useConfirmation();
   const id = useId();
   const editor = useWorkspaceDraft(workspace, workspacesApi.update, refresh, () => {
     onSaved?.();
@@ -25,9 +27,9 @@ function WorkspaceEditor({ workspace, onClose, refresh, onSaved, onStatusChange 
   const errorRef = useRef<HTMLDivElement>(null);
   useEffect(() => { if (editor.error) errorRef.current!.focus(); }, [editor.error]);
   useEditorStatus(editor.dirty, locked, onStatusChange);
-  const dismiss = () => {
+  const dismiss = async () => {
     if (locked) return;
-    if (editor.dirty && !window.confirm('Discard your unsaved workspace changes?')) return;
+    if (editor.dirty && !await ask('Discard your unsaved workspace changes?')) return;
     onClose();
   };
 

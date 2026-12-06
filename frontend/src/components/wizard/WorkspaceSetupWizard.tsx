@@ -1,3 +1,4 @@
+import { useConfirmation } from '../../contexts/useConfirmation';
 import { useEffect, useId, useState } from 'react';
 import { useUser } from '../../contexts/useUser';
 import { useThemesData, useCollectionsData } from '../../contexts/useData';
@@ -51,6 +52,7 @@ function SetupFlowSession(props: WorkspaceSetupWizardProps & { user: CurrentUser
 }
 
 function SetupSession({ user, flow, showTerms = false, isWelcome = false, onComplete, onCancel, onSkip, onStatusChange }: WorkspaceSetupWizardProps & { user: CurrentUser; flow: SetupFlow }) {
+  const ask = useConfirmation();
   const { refetch } = useUser();
   const { themes, themesLoading, themesError, loadThemes } = useThemesData();
   const [termsAccepted, setTermsAccepted] = useState(user.hasAcceptedTerms);
@@ -93,8 +95,8 @@ function SetupSession({ user, flow, showTerms = false, isWelcome = false, onComp
       <div className="setupWizard__header">
         <Heading id={`${id}-title`} className="setupWizard__title">{isWelcome ? 'Get Started' : 'Create New Workspace'}</Heading>
         <div className="setupWizard__headerActions">
-          {!isWelcome && onCancel && step !== 'terms' && <button type="button" className="setupWizard__cancelBtn" disabled={action.pending} onClick={() => {
-            if (flow.draft || !dirty || window.confirm('You have unsaved changes. Discard them?')) onCancel();
+          {!isWelcome && onCancel && step !== 'terms' && <button type="button" className="setupWizard__cancelBtn" disabled={action.pending} onClick={async () => {
+            if (flow.draft || !dirty || await ask('You have unsaved changes. Discard them?')) onCancel();
           }}>{flow.draft ? 'Close setup' : 'Cancel'}</button>}
           {skip && onSkip && step !== 'terms' && <button type="button" className="setupWizard__skipBtn" disabled={locked}
             onClick={() => start(skip, onSkip)}>Skip Setup</button>}

@@ -33,8 +33,12 @@ it('opens an accessible dialog and switches between recommendation, collection a
   expect(await screen.findByRole('button', { name: 'Recommended (1)' })).toHaveAttribute('aria-pressed', 'true');
   expect(screen.getByText('Templates recommended for "Books"')).toBeInTheDocument();
   expect(screen.getByText('+1 more')).toBeInTheDocument();
+  const blank = screen.getByRole('button', { name: 'Start from scratch' });
+  expect(blank).toHaveAccessibleDescription('A template is optional. Start with a blank slate and add properties as you go.');
+  expect(blank).toHaveClass('template-selector__item');
+  expect(blank.parentElement).toBe(screen.getByRole('button', { name: 'Book' }).parentElement);
   await userEvent.click(screen.getByRole('button', { name: 'Library (1)' }));
-  expect(screen.getByRole('button', { name: /Film/ })).toBeInTheDocument();
+  expect(blank.parentElement).toBe(screen.getByRole('button', { name: 'Film' }).parentElement);
   expect(screen.queryByRole('button', { name: /^Book/ })).not.toBeInTheDocument();
   await userEvent.click(screen.getByRole('button', { name: 'Collection (1)' }));
   expect(screen.getByRole('button', { name: /^Book/ })).toBeInTheDocument();

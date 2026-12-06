@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import ItemEditor from '../src/components/item/ItemEditor';
 import type { Item, Collection } from '../src/utils/types';
@@ -211,25 +211,40 @@ describe('ItemEditor', () => {
     it('should call onDelete after confirmation', async () => {
       const user = userEvent.setup();
       const handleDelete = vi.fn();
-      vi.spyOn(window, 'confirm').mockReturnValue(true);
+      const browserConfirm = vi.spyOn(window, 'confirm');
 
       render(<ItemEditor item={mockItem} {...defaultProps} onDelete={handleDelete} />);
 
       await user.click(screen.getByText('Delete'));
+      const dialog = screen.getByRole('dialog', { name: 'Delete Item' });
+      expect(dialog).toHaveAttribute('open');
+      expect(dialog).toHaveTextContent(mockItem.name);
+      expect(handleDelete).not.toHaveBeenCalled();
+      await user.click(within(dialog).getByRole('button', { name: 'Delete' }));
 
-      expect(handleDelete).toHaveBeenCalledWith(1);
+      expect(handleDelete).toHaveBeenCalledExactlyOnceWith(1);
+      expect(browserConfirm).not.toHaveBeenCalled();
+      expect(dialog).not.toBeInTheDocument();
+      browserConfirm.mockRestore();
     });
 
-    it('should not call onDelete if confirmation is cancelled', async () => {
+    it.each(['Cancel', 'Escape'])('keeps the editor open when the delete dialog is dismissed with %s', async dismissal => {
       const user = userEvent.setup();
       const handleDelete = vi.fn();
-      vi.spyOn(window, 'confirm').mockReturnValue(false);
 
       render(<ItemEditor item={mockItem} {...defaultProps} onDelete={handleDelete} />);
 
       await user.click(screen.getByText('Delete'));
+      const dialog = screen.getByRole('dialog', { name: 'Delete Item' });
+      if (dismissal === 'Cancel') {
+        await user.click(within(dialog).getByRole('button', { name: 'Cancel' }));
+      } else {
+        fireEvent(dialog, new Event('cancel', { bubbles: true, cancelable: true }));
+      }
 
       expect(handleDelete).not.toHaveBeenCalled();
+      expect(dialog).not.toBeInTheDocument();
+      expect(screen.getByLabelText('Name')).toHaveValue(mockItem.name);
     });
   });
 
@@ -364,16 +379,13 @@ describe('ItemEditor', () => {
 
     it('confirms deletion and displays delete failures without closing the editor', async () => {
       const user = userEvent.setup();
-      const confirm = vi.spyOn(window, 'confirm').mockReturnValueOnce(false).mockReturnValue(true);
       const onDelete = vi.fn().mockRejectedValue(new Error('Delete unavailable'));
       render(<ItemEditor {...defaultProps} item={mockItem} onDelete={onDelete} />);
       await user.click(screen.getByRole('button', { name: 'Delete' }));
-      expect(onDelete).not.toHaveBeenCalled();
-      await user.click(screen.getByRole('button', { name: 'Delete' }));
+      await user.click(within(screen.getByRole('dialog', { name: 'Delete Item' })).getByRole('button', { name: 'Delete' }));
       expect(onDelete).toHaveBeenCalledWith(1);
       expect(screen.getByRole('alert')).toHaveTextContent('Delete unavailable');
       expect(screen.getByLabelText('Name')).toHaveValue(mockItem.name);
-      confirm.mockRestore();
     });
 
     it('normalizes legacy items with missing relationship, properties, or images', async () => {

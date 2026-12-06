@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useId, useState } from 'react';
 import { useTemplatesData, useCategoriesData } from '../../contexts/useData';
 import type { ItemProperty, ItemTemplate } from '../../utils/types';
 import { useTemplateCatalog } from '../../data/templates/useTemplateCatalog';
@@ -33,6 +33,7 @@ function TemplateSelectorDialog({ collectionId, categoryId = null, onClose, onSe
   const catalog = useTemplateCatalog(collectionId, templates);
   const recommendations = useTemplateRecommendations(categoryId, data);
   const [selectedGroup, setSelectedGroup] = useState<TemplateGroup | null>(null);
+  const blankDescriptionId = useId();
   const category = data.categories.find(value => value.categoryId === categoryId);
   const loading = catalog.loading || recommendations.loading;
   const error = catalog.error ?? recommendations.error;
@@ -49,12 +50,10 @@ function TemplateSelectorDialog({ collectionId, categoryId = null, onClose, onSe
   const content = <div className="template-selector">
       <header className="template-selector__header">
         <h2 className="template-selector__title">Choose a Template</h2>
-        <button type="button" className="template-selector__close" onClick={onClose} aria-label="Close">×</button>
+        {!inline && <button type="button" className="template-selector__close" onClick={onClose} aria-label="Close">×</button>}
       </header>
       <div className="template-selector__body">
-        {loading ? <ContentState kind="loading" title="Loading templates..." /> :
-          error ? <ContentState kind="error" title="Unable to load templates"
-            action={<button type="button" onClick={retry}>Try again</button>}>{error}</ContentState> : <>
+        {!loading && !error && <>
             <div className="template-selector__groups" role="group" aria-label="Template sources">
               {groups.map(group => <button key={group.id} type="button" className="template-selector__group"
                 aria-pressed={active.id === group.id} onClick={() => setSelectedGroup(group.id)}>
@@ -62,8 +61,19 @@ function TemplateSelectorDialog({ collectionId, categoryId = null, onClose, onSe
               </button>)}
             </div>
             {active.id === 'recommended' && category && <p className="template-selector__hint">Templates recommended for "{category.name}"</p>}
-            <div className="template-selector__list">
-              {active.templates.length === 0 ? <ContentState kind="empty" title="No templates available in the library." /> :
+          </>}
+        <div className="template-selector__list">
+          <button type="button" className="template-selector__item" aria-label="Start from scratch" aria-describedby={blankDescriptionId}
+            onClick={() => onSelect({ properties: [], templateKey: null })}>
+            <span className="template-selector__item-name">Start from scratch</span>
+            <span id={blankDescriptionId} className="template-selector__description">
+              A template is optional. Start with a blank slate and add properties as you go.
+            </span>
+          </button>
+          {loading ? <ContentState kind="loading" title="Loading templates..." /> :
+            error ? <ContentState kind="error" title="Unable to load templates"
+              action={<button type="button" onClick={retry}>Try again</button>}>{error}</ContentState> :
+              active.templates.length === 0 ? <ContentState kind="empty" title="No templates available in the library." /> :
                 active.templates.map(template => <button key={template.itemTemplateId} type="button" className="template-selector__item" aria-label={template.name}
                   onClick={() => onSelect({ templateKey: template.templateKey,
                     properties: template.properties.map(({ category, name }) => ({ category, name, value: '' })) })}>
@@ -79,14 +89,8 @@ function TemplateSelectorDialog({ collectionId, categoryId = null, onClose, onSe
                     {template.properties.length > 5 && <span>+{template.properties.length - 5} more</span>}
                   </span>
                 </button>)}
-            </div>
-          </>}
+        </div>
       </div>
-      <footer className="template-selector__footer">
-        <p>A template is optional. You can add properties as you go.</p>
-        <button type="button" className="detail__btn detail__btn--secondary"
-          onClick={() => onSelect({ properties: [], templateKey: null })}>Start from scratch</button>
-      </footer>
     </div>;
   return inline ? content : <ModalDialog onClose={onClose} label="Choose a Template" className="template-selector-dialog">
     {content}

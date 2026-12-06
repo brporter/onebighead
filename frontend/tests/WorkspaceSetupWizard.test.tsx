@@ -134,7 +134,7 @@ it('protects unsaved details and theme selection while allowing a clean cancella
   fireEvent.click(button('Cancel'));
   expect(cancel).toHaveBeenCalledOnce();
   confirmation.mockReturnValue(true);
-  fireEvent.click(button('Cancel'));
+  await act(async () => { fireEvent.click(button('Cancel')); });
   expect(cancel).toHaveBeenCalledTimes(2);
   expect(confirmation).toHaveBeenLastCalledWith('You have unsaved changes. Discard them?');
   confirmation.mockRestore();
