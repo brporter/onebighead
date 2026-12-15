@@ -80,7 +80,16 @@ public class BulkUpdatesController : ApiControllerBase
             NewPropertyOrder = newProps,
         };
 
-        _queue.Enqueue(job);
+        var result = _queue.TryEnqueue(job);
+        if (result == BulkUpdateAdmission.CollectionBusy)
+        {
+            return Conflict("An update for this collection is already in progress.");
+        }
+        if (result == BulkUpdateAdmission.QueueFull)
+        {
+            Response.Headers.RetryAfter = "15";
+            return StatusCode(StatusCodes.Status503ServiceUnavailable, "The update queue is full. Try again shortly.");
+        }
 
         return StatusCode(StatusCodes.Status202Accepted, ToResponse(job));
     }

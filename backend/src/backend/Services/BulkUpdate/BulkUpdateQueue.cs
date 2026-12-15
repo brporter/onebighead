@@ -1,21 +1,43 @@
-using System.Collections.Concurrent;
 using System.Threading.Channels;
 
 namespace OneBigHead.Server.Services.BulkUpdate;
 
 public class BulkUpdateQueue : IBulkUpdateQueue, IBulkUpdateJobs, IBulkUpdateCollectionLocks
 {
-    private readonly Channel<BulkUpdateJob> _channel = Channel.CreateUnbounded<BulkUpdateJob>(
-        new UnboundedChannelOptions { SingleReader = true });
+    private const int PendingLimit = 8;
+    private const int HistoryLimit = 64;
+    private static readonly TimeSpan HistoryAge = TimeSpan.FromHours(1);
+    private readonly Channel<BulkUpdateJob> _channel = Channel.CreateBounded<BulkUpdateJob>(
+        new BoundedChannelOptions(PendingLimit) { SingleReader = true, FullMode = BoundedChannelFullMode.Wait });
+    private readonly object _sync = new();
+    private readonly Dictionary<Guid, BulkUpdateJob> _jobs = new();
+    private readonly Dictionary<int, Guid> _runningCollections = new();
+    private readonly Dictionary<(int Workspace, int Collection), Guid> _claims = new();
 
-    private readonly ConcurrentDictionary<Guid, BulkUpdateJob> _jobs = new();
-    private readonly ConcurrentDictionary<int, Guid> _activeCollectionIds = new();
-
-    public void Enqueue(BulkUpdateJob job)
+    public BulkUpdateAdmission TryEnqueue(BulkUpdateJob job)
     {
-        CleanupStaleJobs();
-        _jobs[job.JobId] = job;
-        _channel.Writer.TryWrite(job);
+        lock (_sync)
+        {
+            CleanupStaleJobs();
+            var collection = job.Target.CollectionId;
+            if (collection.HasValue && FindActiveJob(collection.Value, job.WorkspaceId) is not null)
+            {
+                return BulkUpdateAdmission.CollectionBusy;
+            }
+
+            _jobs.Add(job.JobId, job);
+            if (collection.HasValue)
+            {
+                _claims[(job.WorkspaceId, collection.Value)] = job.JobId;
+            }
+            if (_channel.Writer.TryWrite(job))
+            {
+                return BulkUpdateAdmission.Accepted;
+            }
+            _jobs.Remove(job.JobId);
+            ReleaseClaim(job);
+            return BulkUpdateAdmission.QueueFull;
+        }
     }
 
     public ValueTask<BulkUpdateJob> DequeueAsync(CancellationToken cancellationToken)
@@ -25,50 +47,95 @@ public class BulkUpdateQueue : IBulkUpdateQueue, IBulkUpdateJobs, IBulkUpdateCol
 
     public BulkUpdateJob? GetJob(Guid jobId, int workspaceId)
     {
-        CleanupStaleJobs();
-
-        if (_jobs.TryGetValue(jobId, out var job) && job.WorkspaceId == workspaceId)
+        lock (_sync)
         {
-            return job;
+            CleanupStaleJobs();
+            return FindJob(jobId, workspaceId);
         }
-
-        return null;
     }
 
     public BulkUpdateJob? GetActiveJobForCollection(int collectionId, int workspaceId)
     {
-        if (_activeCollectionIds.TryGetValue(collectionId, out var jobId) &&
-            _jobs.TryGetValue(jobId, out var job) &&
-            job.WorkspaceId == workspaceId &&
-            job.Status is BulkUpdateJobStatus.Queued or BulkUpdateJobStatus.Running)
+        lock (_sync)
         {
-            return job;
+            return FindActiveJob(collectionId, workspaceId);
+        }
+    }
+
+    private BulkUpdateJob? FindActiveJob(int collectionId, int workspaceId)
+    {
+        if (_runningCollections.TryGetValue(collectionId, out var runningId)
+            && IsActive(FindJob(runningId, workspaceId)) is { } running)
+        {
+            return running;
         }
 
-        return null;
+        return _claims.TryGetValue((workspaceId, collectionId), out var claimedId)
+            ? IsActive(FindJob(claimedId, workspaceId))
+            : null;
     }
+
+    private BulkUpdateJob? FindJob(Guid jobId, int workspaceId) =>
+        _jobs.TryGetValue(jobId, out var job) && job.WorkspaceId == workspaceId ? job : null;
+
+    private static BulkUpdateJob? IsActive(BulkUpdateJob? job) =>
+        job?.Status is BulkUpdateJobStatus.Queued or BulkUpdateJobStatus.Running ? job : null;
 
     public void RegisterCollectionLock(int collectionId, Guid jobId)
     {
-        _activeCollectionIds[collectionId] = jobId;
+        lock (_sync)
+        {
+            _runningCollections[collectionId] = jobId;
+        }
     }
 
     public void ReleaseCollectionLock(int collectionId, Guid jobId)
     {
-        _activeCollectionIds.TryRemove(new KeyValuePair<int, Guid>(collectionId, jobId));
+        lock (_sync)
+        {
+            ((ICollection<KeyValuePair<int, Guid>>)_runningCollections).Remove(new(collectionId, jobId));
+        }
+    }
+
+    public void Finish(BulkUpdateJob job)
+    {
+        lock (_sync)
+        {
+            ReleaseClaim(job);
+            CleanupStaleJobs();
+        }
+    }
+
+    public void Complete()
+    {
+        lock (_sync)
+        {
+            _channel.Writer.TryComplete();
+        }
+    }
+
+    private void ReleaseClaim(BulkUpdateJob job)
+    {
+        if (job.Target.CollectionId is int collection)
+        {
+            var key = (job.WorkspaceId, collection);
+            ((ICollection<KeyValuePair<(int, int), Guid>>)_claims).Remove(new(key, job.JobId));
+        }
     }
 
     private void CleanupStaleJobs()
     {
-        var cutoff = DateTime.UtcNow.AddHours(-1);
-        var staleJobIds = _jobs
-            .Where(kvp => kvp.Value.CompletedAt.HasValue && kvp.Value.CompletedAt.Value < cutoff)
-            .Select(kvp => kvp.Key)
-            .ToList();
+        var cutoff = DateTime.UtcNow - HistoryAge;
+        var completed = _jobs.Values
+            .Where(job => job.CompletedAt.HasValue)
+            .Select(job => (job.JobId, CompletedAt: job.CompletedAt.GetValueOrDefault()))
+            .OrderByDescending(job => job.CompletedAt)
+            .ToArray();
 
-        foreach (var id in staleJobIds)
+        foreach (var job in completed.Skip(HistoryLimit).Concat(completed.Take(HistoryLimit)
+                     .Where(job => job.CompletedAt < cutoff)))
         {
-            _jobs.TryRemove(id, out _);
+            _jobs.Remove(job.JobId);
         }
     }
 }

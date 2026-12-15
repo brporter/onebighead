@@ -188,7 +188,7 @@ public class BulkUpdatesControllerTests
         Assert.NotEqual(Guid.Empty, response.JobId);
         Assert.Equal("Queued", response.Status);
 
-        _mockQueue.Verify(q => q.Enqueue(It.Is<BulkUpdateJob>(job => job.RequestedByUserId == 1 && job.WorkspaceId == 1
+        _mockQueue.Verify(q => q.TryEnqueue(It.Is<BulkUpdateJob>(job => job.RequestedByUserId == 1 && job.WorkspaceId == 1
             && job.Target.TemplateKey == request.TemplateKey)), Times.Once);
     }
 
@@ -205,6 +205,22 @@ public class BulkUpdatesControllerTests
         var result = _controller.Enqueue(request);
 
         Assert.IsType<BadRequestObjectResult>(result.Result);
+    }
+
+    [Theory]
+    [InlineData(BulkUpdateAdmission.CollectionBusy, StatusCodes.Status409Conflict)]
+    [InlineData(BulkUpdateAdmission.QueueFull, StatusCodes.Status503ServiceUnavailable)]
+    public void Enqueue_ExplainsRejection(BulkUpdateAdmission admission, int expectedStatus)
+    {
+        _mockQueue.Setup(queue => queue.TryEnqueue(It.IsAny<BulkUpdateJob>())).Returns(admission);
+        var result = _controller.Enqueue(new() { Scope = "collection", CollectionId = 10 });
+        var response = Assert.IsAssignableFrom<ObjectResult>(result.Result);
+        Assert.Equal(expectedStatus, response.StatusCode);
+        Assert.NotEmpty(Assert.IsType<string>(response.Value));
+        if (admission == BulkUpdateAdmission.QueueFull)
+        {
+            Assert.Equal("15", _controller.Response.Headers.RetryAfter);
+        }
     }
 
     #endregion
