@@ -478,6 +478,18 @@ and `null` payloads.
 
 ### Collection browsing and bulk updates
 
+The bulk update worker runs one job at a time and accepts up to eight more.
+An update targeting a collection claims that collection within the workspace
+when queued. A conflicting request receives HTTP 409. When the queue is full
+or shutting down, callers receive HTTP 503 and can retry. A graceful shutdown
+drains accepted work until the host deadline. Jobs and their progress live in
+memory, so an abrupt restart can interrupt a job after some items have changed.
+The queue retains at most 64 completed or failed jobs for up to one hour.
+
+Image uploads share one permit per app process. A concurrent upload receives
+HTTP 429 before model binding. The accepted upload reads into one bounded
+buffer and scans the original bytes before resizing or storing the image.
+
 `CategoryView` and `ItemView` validate route identifiers and compose navigation and
 presentation. `useCollectionRoute` coordinates their shared collection selection
 and loading. It resolves the displayed collection from the route rather than showing

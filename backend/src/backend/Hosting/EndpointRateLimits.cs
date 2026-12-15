@@ -5,12 +5,20 @@ namespace OneBigHead.Server.Hosting;
 
 internal static class EndpointRateLimits
 {
+    public const string ImageUpload = "image-upload";
+
     public static IServiceCollection AddEndpointRateLimits(this IServiceCollection services)
     {
         // Configure rate limiting for auth endpoints
         services.AddRateLimiter(options =>
         {
             options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
+
+            options.AddConcurrencyLimiter(ImageUpload, limiter =>
+            {
+                limiter.PermitLimit = 1;
+                limiter.QueueLimit = 0;
+            });
 
             // Fixed window limiter for login endpoints: 10 requests per minute per IP
             options.AddPolicy("auth-login", httpContext =>

@@ -1,8 +1,10 @@
 using OneBigHead.Server.DTOs;
+using OneBigHead.Server.Hosting;
 using OneBigHead.Server.Services;
 using OneBigHead.Server.Services.Images;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 
 namespace OneBigHead.Server.Controllers;
 
@@ -15,15 +17,21 @@ public class ImagesController(IImageProvider imageProvider, IImageReader imageRe
     [HttpPost]
     [Authorize]
     [RequestSizeLimit(MaxFileSize)]
+    [EnableRateLimiting(EndpointRateLimits.ImageUpload)]
     public async Task<ActionResult<ImageUploadResponse>> Upload(IFormFile file)
     {
         var workspaceId = TryGetWorkspaceId();
         if (workspaceId is null) return Unauthorized(new { error = "Invalid or missing workspace information" });
         if (file is null || file.Length == 0) return BadRequest(new { error = "No file provided" });
+        if (file.Length > MaxFileSize)
+        {
+            return StatusCode(StatusCodes.Status413PayloadTooLarge, new { error = "The image exceeds 100 MiB." });
+        }
 
-        using var stream = new MemoryStream();
-        await file.CopyToAsync(stream);
-        var result = await uploads.UploadAsync(workspaceId.Value, TryGetUserId(), file.FileName, stream.ToArray());
+        var bytes = new byte[(int)file.Length];
+        await using var stream = file.OpenReadStream();
+        await stream.ReadExactlyAsync(bytes, HttpContext.RequestAborted);
+        var result = await uploads.UploadAsync(workspaceId.Value, TryGetUserId(), file.FileName, bytes);
         return result.Error is not null
             ? BadRequest(new { error = result.Error })
             : Ok(new ImageUploadResponse(result.Image!.Key, result.Image.Url));

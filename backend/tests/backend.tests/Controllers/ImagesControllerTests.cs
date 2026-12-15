@@ -207,6 +207,18 @@ public class ImagesControllerTests
     }
 
     [Fact]
+    public async Task OversizedUploadIsRejectedBeforeOpeningTheStream()
+    {
+        var file = new Mock<IFormFile>(MockBehavior.Strict);
+        file.SetupGet(value => value.Length).Returns(100 * 1024 * 1024 + 1);
+
+        var result = await _controller.Upload(file.Object);
+
+        Assert.Equal(StatusCodes.Status413PayloadTooLarge, Assert.IsType<ObjectResult>(result.Result).StatusCode);
+        file.Verify(value => value.OpenReadStream(), Times.Never);
+    }
+
+    [Fact]
     public async Task Upload_ReturnsBadRequest_WhenEmptyFileProvided()
     {
         // Arrange
