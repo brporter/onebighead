@@ -483,7 +483,7 @@ The enqueue endpoint caps request bodies at 2 MiB before model binding.
 An update targeting a collection claims that collection within the workspace
 when queued. A conflicting request receives HTTP 409. When the queue is full
 or shutting down, callers receive HTTP 503 and can retry. A graceful shutdown
-drains accepted work until the host deadline. Jobs and their progress live in
+drains accepted work for up to 30 seconds. Compose allows 45 seconds before forcing exit. Jobs and their progress live in
 memory, so an abrupt restart can interrupt a job after some items have changed.
 The queue retains at most 64 completed or failed jobs for up to one hour.
 

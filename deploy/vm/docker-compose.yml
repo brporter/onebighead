@@ -6,6 +6,8 @@ x-log: &bounded
 
 services:
   app:
+    # Allow the host its full 30-second drain deadline and time to exit.
+    stop_grace_period: 45s
     logging: *bounded
     image: ${ONEBIGHEAD_IMAGE:-ghcr.io/brporter/onebighead:latest}
     restart: unless-stopped
