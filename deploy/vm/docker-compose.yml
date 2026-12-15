@@ -1,5 +1,12 @@
+x-log: &bounded
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "2"
+
 services:
   app:
+    logging: *bounded
     image: ${ONEBIGHEAD_IMAGE:-ghcr.io/brporter/onebighead:latest}
     restart: unless-stopped
     env_file: .env
@@ -16,6 +23,7 @@ services:
         aliases: [onebighead]
 
   postgres:
+    logging: *bounded
     image: postgres:17
     restart: unless-stopped
     environment:
