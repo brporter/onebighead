@@ -62,6 +62,8 @@ public sealed class BulkUpdateProcessor(IBulkUpdateTargets targets, IBulkUpdateP
         }
         finally
         {
+            DiagnosticsConfig.BulkJobs.Add(1, new KeyValuePair<string, object?>("outcome", job.Status.ToString()));
+            DiagnosticsConfig.BulkItems.Add(job.ProcessedItems);
             job.CompletedAt = DateTime.UtcNow;
             foreach (var collectionId in lockedCollections)
                 collections.ReleaseCollectionLock(collectionId, job.JobId);

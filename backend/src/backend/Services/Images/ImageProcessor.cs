@@ -1,3 +1,5 @@
+using OneBigHead.Server.Telemetry;
+
 namespace OneBigHead.Server.Services.Images;
 
 /// <summary>Image sizing and output-format policy, independent of the native codec.</summary>
@@ -7,6 +9,8 @@ public sealed class ImageProcessor(IRasterImageCodec codec) : IImageProcessor
 
     public (byte[] Data, string ContentType) ResizeIfNeeded(byte[] imageData, string contentType)
     {
+        DiagnosticsConfig.ImageRequests.Add(1);
+        DiagnosticsConfig.ImageBytes.Add(imageData.LongLength);
         // Re-encoding a GIF would discard its animation.
         if (contentType.Equals("image/gif", StringComparison.OrdinalIgnoreCase))
             return (imageData, contentType);

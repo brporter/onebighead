@@ -25,6 +25,16 @@ public class TelemetryRegistrationTests : IDisposable
     public void Dispose()
         => Environment.SetEnvironmentVariable("APPLICATIONINSIGHTS_STATSBEAT_DISABLED", _previousStatsbeat);
 
+    [Fact]
+    public void ApplicationCountersUseTheRegisteredMeter()
+    {
+        var instruments = new[] { DiagnosticsConfig.ImageBytes, DiagnosticsConfig.ImageRequests,
+            DiagnosticsConfig.BulkJobs, DiagnosticsConfig.BulkItems };
+        Assert.All(instruments, instrument => Assert.Equal(DiagnosticsConfig.ServiceName, instrument.Meter.Name));
+        Assert.Equal(4, instruments.Select(instrument => instrument.Name).Distinct().Count());
+        Assert.Equal("By", DiagnosticsConfig.ImageBytes.Unit);
+    }
+
     [Theory]
     [InlineData(null, true)]
     [InlineData("/", true)]

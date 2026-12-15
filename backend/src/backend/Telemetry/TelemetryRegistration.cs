@@ -41,7 +41,8 @@ internal static class TelemetryRegistration
             .ConfigureResource(resource => resource.AddService(DiagnosticsConfig.ServiceName))
             .WithMetrics(metrics =>
             {
-                metrics.AddAspNetCoreInstrumentation()
+                metrics.AddMeter(DiagnosticsConfig.ServiceName, "Npgsql", "Microsoft.EntityFrameworkCore")
+                    .AddAspNetCoreInstrumentation()
                     .AddHttpClientInstrumentation()
                     .AddRuntimeInstrumentation();
                 if (metricsEndpoint is not null)

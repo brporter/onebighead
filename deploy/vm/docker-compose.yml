@@ -13,6 +13,8 @@ services:
     restart: unless-stopped
     env_file: .env
     environment:
+      OpenTelemetry__MetricsOtlpEndpoint: http://shell-collector:4318/v1/metrics
+      OTEL_METRIC_EXPORT_INTERVAL: "15000"
       ASPNETCORE_ENVIRONMENT: Production
     depends_on:
       postgres:
@@ -21,6 +23,7 @@ services:
       com.centurylinklabs.watchtower.enable: "${ONEBIGHEAD_WATCHTOWER:-true}"
     networks:
       default: {}
+      ingest: {}
       web:
         aliases: [onebighead]
 
@@ -48,5 +51,8 @@ volumes:
   pgdata:
 
 networks:
+  ingest:
+    external: true
+    name: shell-onebighead
   web:
     external: true
