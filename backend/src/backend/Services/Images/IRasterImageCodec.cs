@@ -4,8 +4,8 @@ public enum RasterImageFormat { Jpeg, Png, Webp }
 
 public interface IRasterImageCodec
 {
-    /// <summary>Returns owned, decoded pixels, or null for unreadable data. The caller disposes the image.</summary>
-    IDecodedRasterImage? Decode(byte[] data);
+    /// <summary>Decodes only if resizing is needed when a target edge is provided.</summary>
+    IDecodedRasterImage? Decode(byte[] data, int? targetEdge);
 }
 
 public interface IDecodedRasterImage : IDisposable

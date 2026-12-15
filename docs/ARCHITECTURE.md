@@ -479,6 +479,7 @@ and `null` payloads.
 ### Collection browsing and bulk updates
 
 The bulk update worker runs one job at a time and accepts up to eight more.
+The enqueue endpoint caps request bodies at 2 MiB before model binding.
 An update targeting a collection claims that collection within the workspace
 when queued. A conflicting request receives HTTP 409. When the queue is full
 or shutting down, callers receive HTTP 503 and can retry. A graceful shutdown
@@ -489,6 +490,11 @@ The queue retains at most 64 completed or failed jobs for up to one hour.
 Image uploads share one permit per app process. A concurrent upload receives
 HTTP 429 before model binding. The accepted upload reads into one bounded
 buffer and scans the original bytes before resizing or storing the image.
+Skia reads image dimensions from the encoded header. Files within 1920 pixels
+pass through without a pixel allocation. Larger files decode at a supported
+intermediate size and then resize to the exact target. If decoding would need
+a pixel buffer above 256 MiB or Skia cannot process the file, the service
+retains the scanned original. Animated GIFs pass through.
 
 `CategoryView` and `ItemView` validate route identifiers and compose navigation and
 presentation. `useCollectionRoute` coordinates their shared collection selection

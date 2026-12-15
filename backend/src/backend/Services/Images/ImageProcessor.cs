@@ -11,7 +11,7 @@ public sealed class ImageProcessor(IRasterImageCodec codec) : IImageProcessor
         if (contentType.Equals("image/gif", StringComparison.OrdinalIgnoreCase))
             return (imageData, contentType);
 
-        using var image = codec.Decode(imageData);
+        using var image = codec.Decode(imageData, MaxDimension);
         if (image is null || (image.Width <= MaxDimension && image.Height <= MaxDimension))
             return (imageData, contentType);
 

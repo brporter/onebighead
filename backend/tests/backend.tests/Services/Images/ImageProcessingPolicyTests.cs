@@ -19,7 +19,7 @@ public class ImageProcessingPolicyTests
         var image = DecodedImage();
         image.Setup(i => i.ResizeAndEncode(1920, 1440, format)).Returns(encoded);
         var codec = new Mock<IRasterImageCodec>(MockBehavior.Strict);
-        codec.Setup(c => c.Decode(original)).Returns(image.Object);
+        codec.Setup(c => c.Decode(original, 1920)).Returns(image.Object);
 
         var (result, type) = new ImageProcessor(codec.Object).ResizeIfNeeded(original, inputType);
 
@@ -35,7 +35,7 @@ public class ImageProcessingPolicyTests
         byte[] original = [1, 2];
         var image = DecodedImage();
         image.Setup(i => i.ResizeAndEncode(1920, 1440, RasterImageFormat.Jpeg)).Returns((byte[]?)null);
-        var codec = Mock.Of<IRasterImageCodec>(c => c.Decode(original) == image.Object);
+        var codec = Mock.Of<IRasterImageCodec>(c => c.Decode(original, 1920) == image.Object);
         var (result, type) = new ImageProcessor(codec).ResizeIfNeeded(original, "image/avif");
         Assert.Same(original, result);
         Assert.Equal("image/avif", type);
@@ -49,7 +49,7 @@ public class ImageProcessingPolicyTests
         var failure = new InvalidOperationException("Native encoder unavailable");
         var image = DecodedImage();
         image.Setup(i => i.ResizeAndEncode(1920, 1440, RasterImageFormat.Jpeg)).Throws(failure);
-        var codec = Mock.Of<IRasterImageCodec>(c => c.Decode(original) == image.Object);
+        var codec = Mock.Of<IRasterImageCodec>(c => c.Decode(original, 1920) == image.Object);
         Assert.Same(failure, Assert.Throws<InvalidOperationException>(() => new ImageProcessor(codec).ResizeIfNeeded(original, "image/jpeg")));
         image.Verify(i => i.Dispose(), Times.Once);
     }
@@ -61,7 +61,7 @@ public class ImageProcessingPolicyTests
         var image = DecodedImage();
         image.SetupGet(i => i.Width).Returns(1920);
         image.SetupGet(i => i.Height).Returns(1920);
-        var codec = Mock.Of<IRasterImageCodec>(c => c.Decode(original) == image.Object);
+        var codec = Mock.Of<IRasterImageCodec>(c => c.Decode(original, 1920) == image.Object);
         Assert.Same(original, new ImageProcessor(codec).ResizeIfNeeded(original, "image/avif").Data);
         image.Verify(i => i.ResizeAndEncode(It.IsAny<int>(), It.IsAny<int>(), It.IsAny<RasterImageFormat>()), Times.Never);
         image.Verify(i => i.Dispose(), Times.Once);
