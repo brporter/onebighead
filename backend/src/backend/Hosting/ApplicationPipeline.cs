@@ -1,4 +1,5 @@
 using OneBigHead.Server.Middleware;
+using OneBigHead.Server.Telemetry;
 using OpenTelemetry.Metrics;
 
 namespace OneBigHead.Server.Hosting;
@@ -27,8 +28,11 @@ internal static class ApplicationPipeline
         app.MapGet("/health", () => Results.Ok(new { status = "healthy", timestamp = DateTime.UtcNow }))
             .WithMetadata(new AllowInactiveWorkspaceAttribute());
 
-        if (!app.Environment.IsEnvironment("Testing"))
+        if (app.Environment.IsDevelopment()
+            && string.IsNullOrWhiteSpace(app.Configuration[TelemetryRegistration.MetricsEndpointKey]))
+        {
             app.MapPrometheusScrapingEndpoint("/metrics");
+        }
 
         return app;
     }

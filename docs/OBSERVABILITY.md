@@ -23,6 +23,13 @@ Rider automatically sets `OTEL_EXPORTER_OTLP_ENDPOINT` when launching the app. T
 
 - Auto-instrumentation only works with **Run**, not **Debug**
 - If running from the terminal (`dotnet run`), telemetry goes nowhere unless you set `OTEL_EXPORTER_OTLP_ENDPOINT` yourself
+
+Production builds omit the pull endpoint. To send only metrics to a private
+collector, set `OpenTelemetry__MetricsOtlpEndpoint` to an HTTP or HTTPS URL
+ending in `/v1/metrics`. This uses HTTP/protobuf and selects a single metrics
+destination. The existing common OTLP and Azure settings retain their trace
+and log behavior. The VM leaves the metrics-only endpoint unset until a
+private receiver has been approved.
 - The `docker-compose.yml` only runs PostgreSQL; there is no local OTel stack to manage
 
 ---
@@ -40,7 +47,7 @@ ASP.NET Core App
   |-- Azure Monitor Metric Exporter --> Application Insights --> Log Analytics Workspace
   |-- Azure Monitor Log Exporter ----> Application Insights --> Log Analytics Workspace
   |
-  |-- Prometheus /metrics endpoint (available but not actively scraped)
+  |-- Prometheus /metrics endpoint (development only)
 ```
 
 Azure Managed Grafana reads from Application Insights via the Azure Monitor datasource.

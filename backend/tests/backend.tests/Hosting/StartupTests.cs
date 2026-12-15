@@ -62,7 +62,8 @@ public class StartupTests
         Assert.Equal("healthy", body.GetProperty("status").GetString());
         Assert.InRange(body.GetProperty("timestamp").GetDateTime(), DateTime.UtcNow.AddMinutes(-1), DateTime.UtcNow);
         Assert.Equal(!development, health.Headers.Contains("Strict-Transport-Security"));
-        Assert.Equal(HttpStatusCode.OK, (await client.GetAsync("/metrics")).StatusCode);
+        Assert.Equal(development ? HttpStatusCode.OK : HttpStatusCode.NotFound,
+            (await client.GetAsync("/metrics")).StatusCode);
         Assert.Equal(development ? HttpStatusCode.OK : HttpStatusCode.NotFound,
             (await client.GetAsync("/openapi/v1.json")).StatusCode);
         Assert.Equal(HttpStatusCode.NotFound, (await client.GetAsync("/api/missing")).StatusCode);
