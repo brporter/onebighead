@@ -10,6 +10,7 @@ namespace OneBigHead.Server.Controllers;
 [Authorize]
 public class BulkUpdatesController : ApiControllerBase
 {
+    private const long MaxBulkRequestBytes = 2 * 1024 * 1024;
     private const string InvalidTargetMessage = "Choose a valid scope for the item update.";
     private readonly IBulkUpdateQueue _queue;
     private readonly IPropertyDiffService _diffService;
@@ -45,6 +46,7 @@ public class BulkUpdatesController : ApiControllerBase
     }
 
     [HttpPost]
+    [RequestSizeLimit(MaxBulkRequestBytes)]
     public ActionResult<BulkUpdateJobResponse> Enqueue(EnqueueBulkUpdateRequest request)
     {
         var workspaceId = GetWorkspaceId();

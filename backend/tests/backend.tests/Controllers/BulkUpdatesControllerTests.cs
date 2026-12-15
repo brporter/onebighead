@@ -149,6 +149,15 @@ public class BulkUpdatesControllerTests
 
     #region Enqueue Tests
 
+    [Fact]
+    public void EnqueueLimitsTheRequestBeforeModelBinding()
+    {
+        var action = typeof(BulkUpdatesController).GetMethod(nameof(BulkUpdatesController.Enqueue));
+        var sizeLimit = Assert.Single(action!.CustomAttributes,
+            attribute => attribute.AttributeType == typeof(RequestSizeLimitAttribute));
+        Assert.Equal(2 * 1024 * 1024L, Assert.IsType<long>(Assert.Single(sizeLimit.ConstructorArguments).Value));
+    }
+
     [Theory]
     [InlineData(null)]
     [InlineData("0")]
