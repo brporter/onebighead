@@ -10,7 +10,7 @@ onebighead/
 │   ├── src/backend/                # Main .NET API project
 │   ├── src/backend.generators/     # Roslyn source generators
 │   ├── tests/backend.tests/        # xUnit tests
-│   ├── grafana/                     # Grafana dashboard config
+│   ├── grafana/                     # Historical Azure Monitor dashboard
 │   └── seeds/                      # Database seed JSON files
 ├── frontend/                       # React 19 + Vite frontend
 ├── deploy/vm/                      # Production VM compose stack (app + PostgreSQL)
