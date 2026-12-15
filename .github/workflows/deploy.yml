@@ -23,7 +23,12 @@ on:
   pull_request:
     types: [closed]
     branches: [main]
-  workflow_dispatch:  # Allow manual trigger from Actions tab
+  workflow_dispatch:
+    inputs:
+      publish_latest:
+        description: Update latest from main during an approved release window
+        type: boolean
+        default: false
 
 # Prevent concurrent deployments
 concurrency:
@@ -92,7 +97,14 @@ jobs:
 
       - name: Build backend
         run: |
-          dotnet publish backend/src/backend/backend.csproj -c Release -o publish
+          test ! -e publish
+          dotnet publish backend/src/backend/backend.csproj -c Release -r linux-x64 --self-contained false -o publish
+          test -f publish/libSkiaSharp.so
+          unexpected=$(find publish \( -path '*/runtimes/win*' -o -path '*/runtimes/osx*' -o -iname 'libSkiaSharp.dll' -o -iname 'libSkiaSharp.pdb' -o -name 'libSkiaSharp.dylib' \) -print)
+          if [ -n "$unexpected" ]; then
+            printf 'Unexpected native files in linux-x64 publish:\n%s\n' "$unexpected" >&2
+            exit 1
+          fi
           mkdir -p publish/wwwroot/collections
           cp -r frontend/dist/* publish/wwwroot/collections/
 
@@ -113,15 +125,20 @@ jobs:
           password: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Build and push Docker image
+        env:
+          PUBLISH_LATEST: ${{ github.event_name != 'workflow_dispatch' || (github.ref == 'refs/heads/main' && inputs.publish_latest) }}
         run: |
           IMAGE_TAG="${IMAGE_NAME}:${{ github.sha }}"
-          IMAGE_LATEST="${IMAGE_NAME}:latest"
-
-          docker build --platform linux/amd64 -t "$IMAGE_TAG" -t "$IMAGE_LATEST" -f deployment/Dockerfile .
+          docker build --platform linux/amd64 -t "$IMAGE_TAG" -f deployment/Dockerfile .
           docker push "$IMAGE_TAG"
-          docker push "$IMAGE_LATEST"
+          if [ "$PUBLISH_LATEST" = true ]; then
+            IMAGE_LATEST="${IMAGE_NAME}:latest"
+            docker tag "$IMAGE_TAG" "$IMAGE_LATEST"
+            docker push "$IMAGE_LATEST"
+          fi
 
           echo "IMAGE_TAG=$IMAGE_TAG" >> $GITHUB_ENV
+          echo "LATEST_UPDATED=$PUBLISH_LATEST" >> $GITHUB_ENV
 
       - name: Output deployment summary
         env:
@@ -132,5 +149,5 @@ jobs:
           echo "| Resource | Value |" >> $GITHUB_STEP_SUMMARY
           echo "|----------|-------|" >> $GITHUB_STEP_SUMMARY
           echo "| Image | $IMAGE_TAG |" >> $GITHUB_STEP_SUMMARY
-          echo "| Deployed via | watchtower on shell.betaporter.dev (~5 min) |" >> $GITHUB_STEP_SUMMARY
+          echo "| Latest updated | $LATEST_UPDATED |" >> $GITHUB_STEP_SUMMARY
           echo "| Commit | ${{ github.sha }} |" >> $GITHUB_STEP_SUMMARY

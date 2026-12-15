@@ -23,12 +23,21 @@ OUTPUT_PATH="./publish"
 SKIP_FRONTEND=false
 SKIP_BACKEND=false
 CLEAN=false
+RUNTIME=""
 
 # Parse arguments
 while [[ $# -gt 0 ]]; do
     case $1 in
         -o|--output)
             OUTPUT_PATH="$2"
+            shift 2
+            ;;
+        -r|--runtime)
+            if [[ $# -lt 2 || -z "$2" || "$2" == -* ]]; then
+                echo "Specify a runtime identifier after --runtime" >&2
+                exit 1
+            fi
+            RUNTIME="$2"
             shift 2
             ;;
         --skip-frontend)
@@ -48,6 +57,7 @@ while [[ $# -gt 0 ]]; do
             echo ""
             echo "Options:"
             echo "  -o, --output PATH    Output directory (default: ./publish)"
+            echo "  -r, --runtime RID   Publish for a runtime such as linux-x64"
             echo "  --skip-frontend      Skip building the frontend"
             echo "  --skip-backend       Skip building the backend"
             echo "  -c, --clean          Clean output directories before building"
@@ -64,6 +74,11 @@ done
 BACKEND_DIR="$REPO_ROOT/backend/src/backend"
 FRONTEND_DIR="$REPO_ROOT/frontend"
 OUTPUT_DIR="$REPO_ROOT/$OUTPUT_PATH"
+
+if [[ -n "$RUNTIME" && "$CLEAN" == false && -d "$OUTPUT_DIR" && -n "$(ls -A "$OUTPUT_DIR")" ]]; then
+    echo "Use an empty output directory or --clean for a runtime-specific publish." >&2
+    exit 1
+fi
 
 echo -e "${CYAN}========================================${NC}"
 echo -e "${CYAN}OneBigHead Release Build${NC}"
@@ -121,7 +136,13 @@ if [ "$SKIP_BACKEND" = false ]; then
     cd "$BACKEND_DIR"
     
     echo -e "${YELLOW}Publishing .NET application...${NC}"
-    dotnet publish -c Release -o "$OUTPUT_DIR"
+    publish_args=(-c Release -o "$OUTPUT_DIR")
+    if [[ -n "$RUNTIME" ]]; then
+        publish_args+=(-r "$RUNTIME" --self-contained false)
+    fi
+    dotnet publish "${publish_args[@]}"
+    mkdir -p "$OUTPUT_DIR/seeds"
+    cp -R "$REPO_ROOT/backend/seeds/." "$OUTPUT_DIR/seeds/"
     
     echo -e "${GREEN}Backend build complete.${NC}"
     echo ""

@@ -40,7 +40,12 @@ shell.betaporter.dev                                  │ polls every 5 min
    migration bundle and seeder), build the Docker image, push `:latest` +
    `:<sha>` to ghcr.io
 
-Watchtower deploys the new image within ~5 minutes of the push. The pipeline
+Manual builds publish the SHA tag by default. A manual run from `main` can
+also publish `latest` when `publish_latest` is selected. Before publishing a
+candidate, pin the running digest in `ONEBIGHEAD_IMAGE` and set
+`ONEBIGHEAD_WATCHTOWER=false` during the release window.
+
+Watchtower deploys an update to `latest` within ~5 minutes for opt-in services. The pipeline
 needs **no repository secrets** — the ghcr.io push uses the automatic
 `GITHUB_TOKEN`. Rollback: push the previous image digest as `:latest` (or
 `docker compose pull` a pinned tag on the VM).
@@ -50,6 +55,11 @@ right after) the image lands — the app tolerates a brief window where code is
 ahead of schema only if the migration is additive, so prefer running it first.
 
 ## One-time setup
+
+For a Linux x64 VM build, run `deployment/build/build.sh --clean --runtime linux-x64`.
+Omit `--runtime` for a portable local build. Use
+`-p:OneBigHeadWorkstationGC=true` with a Release publish to build the
+workstation GC comparison candidate.
 
 ### 1. VM app stack
 
