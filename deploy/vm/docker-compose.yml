@@ -1,6 +1,6 @@
 services:
   app:
-    image: ghcr.io/brporter/onebighead:latest
+    image: ${ONEBIGHEAD_IMAGE:-ghcr.io/brporter/onebighead:latest}
     restart: unless-stopped
     env_file: .env
     environment:
@@ -9,7 +9,7 @@ services:
       postgres:
         condition: service_healthy
     labels:
-      - "com.centurylinklabs.watchtower.enable=true"
+      com.centurylinklabs.watchtower.enable: "${ONEBIGHEAD_WATCHTOWER:-true}"
     networks:
       default: {}
       web:
