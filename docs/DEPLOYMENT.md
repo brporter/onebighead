@@ -1,54 +1,9 @@
 # Deploying OneBigHead
 
-Production runs on the shell.betaporter.dev VM behind a shared Caddy reverse
-proxy, with a PostgreSQL container on the same VM. Deployment is continuous:
-merging a PR to `main` builds and publishes a Docker image, and watchtower on
-the VM picks it up automatically.
-
-## Architecture
-
-```
-GitHub Actions (on merge to main)
-  ├─ run tests
-  └─ build image, push ghcr.io/brporter/onebighead:latest
-                                                      │
-shell.betaporter.dev                                  │ polls every 5 min
-  /opt/shared      caddy (TLS, reverse proxy)         │
-                   watchtower ◄───────────────────────┘
-  /opt/onebighead  app container ──► postgres container (same compose stack)
-  /opt/phosphor    phosphor stack (unrelated app, same pattern)
-```
-
-- **Shared services** (`/opt/shared`, tracked in the `shared-infra` repo):
-  Caddy terminates TLS for every app on the machine and proxies
-  `onebighead.com` to this app's container over the shared external `web`
-  Docker network. Watchtower redeploys any container labeled
-  `com.centurylinklabs.watchtower.enable=true` when its image changes.
-- **App stack** (`/opt/onebighead`, from `deploy/vm/`): an `app` service
-  running `ghcr.io/brporter/onebighead:latest` plus a `postgres` service
-  running the official `postgres:17` image, with secrets in a local `.env`
-  file (see `deploy/vm/.env.example`).
-- **Database**: the `postgres` container in the same compose stack, with data
-  in the `pgdata` named volume. The pipeline does **not** touch it —
-  migrations and seeding are run manually (see
-  [Applying migrations](#applying-migrations) below).
-
-## Pipeline flow (`.github/workflows/deploy.yml`)
-
-1. `test` job — backend tests, frontend lint + build
-2. `deploy` job — build frontend + backend into `publish/` (including the EF
-   migration bundle and seeder), build the Docker image, push `:latest` +
-   `:<sha>` to ghcr.io
-
-Manual builds publish the SHA tag by default. A manual run from `main` can
-also publish `latest` when `publish_latest` is selected. Before publishing a
-candidate, pin the running digest in `ONEBIGHEAD_IMAGE` and set
-`ONEBIGHEAD_WATCHTOWER=false` during the release window.
-
-Watchtower deploys an update to `latest` within ~5 minutes for opt-in services. The pipeline
-needs **no repository secrets** — the ghcr.io push uses the automatic
-`GITHUB_TOKEN`. Rollback: push the previous image digest as `:latest` (or
-`docker compose pull` a pinned tag on the VM).
+CI publishes image candidates to GHCR. Copy the digest from the successful
+workflow summary into `onebighead.app` in [shared/images.json](https://github.com/brporter/shared/blob/main/images.json).
+Merge a separate PR there to deploy. Publishing a tag leaves production unchanged.
+[Shared](https://github.com/brporter/shared) owns production Compose files, routes and rollback.
 
 When a release includes schema changes, run the migration bundle before (or
 right after) the image lands — the app tolerates a brief window where code is
@@ -66,14 +21,13 @@ workstation GC comparison candidate.
 ```bash
 # On the VM
 sudo mkdir -p /opt/onebighead
-# Copy deploy/vm/docker-compose.yml to /opt/onebighead/
+# Render the onebighead stack using shared/operations/release.py
 # Copy deploy/vm/.env.example to /opt/onebighead/.env and fill in values
 cd /opt/onebighead
 sudo docker compose up -d
 ```
 
-The shared `web` network and the caddy/watchtower stack must already exist
-(see the `shared-infra` repo).
+Start the shared platform and web network first.
 
 ### 2. Database access for the app
 
@@ -116,16 +70,9 @@ retries issuance in the background without affecting other sites.
 ## Operations
 
 ```bash
-# Watch a deploy land
-sudo docker logs -f phosphor-watchtower-1   # shared watchtower (project name may vary)
-
-# App logs
+sudo journalctl -u shell-release.service
 cd /opt/onebighead
 sudo docker compose logs -f app
-
-# Force an immediate pull instead of waiting for the 5-minute poll
-sudo docker compose pull app
-sudo docker compose up -d app
 ```
 
 ### Applying migrations

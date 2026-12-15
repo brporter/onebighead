@@ -1,3 +1,5 @@
+> For shell.betaporter.dev use [production telemetry](telemetry.md). The Azure dashboard below is historical.
+
 # Observability
 
 OneBigHead uses OpenTelemetry for traces, metrics, and structured logs. The telemetry pipeline adapts to the environment automatically.
@@ -113,7 +115,7 @@ This returns a string like:
 ### Step 4: Import the dashboard
 
 1. In Grafana, go to **Dashboards** > **New** > **Import**
-2. Upload or paste the contents of `backend/grafana/dashboard.json`
+2. Upload or paste the contents of `backend/grafana/azure-monitor.json`
 3. Click **Import**
 
 ### Step 5: Configure dashboard variables
