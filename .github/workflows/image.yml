@@ -1,0 +1,74 @@
+name: Container
+on:
+  workflow_call:
+    inputs:
+      publish:
+        required: true
+        type: boolean
+jobs:
+  image:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: '10.0.x'
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+      - name: Install EF Core tools
+        run: dotnet tool restore
+
+      - name: Build frontend
+        run: |
+          cd frontend
+          npm ci
+          npm run build
+
+      - name: Build backend
+        run: |
+          test ! -e publish
+          dotnet publish backend/src/backend/backend.csproj -c Release -r linux-x64 --self-contained false -o publish
+          test -f publish/libSkiaSharp.so
+          unexpected=$(find publish \( -path '*/runtimes/win*' -o -path '*/runtimes/osx*' -o -iname 'libSkiaSharp.dll' -o -iname 'libSkiaSharp.pdb' -o -name 'libSkiaSharp.dylib' \) -print)
+          if [ -n "$unexpected" ]; then
+            printf 'Unexpected native files in linux-x64 publish:\n%s\n' "$unexpected" >&2
+            exit 1
+          fi
+          mkdir -p publish/wwwroot/collections
+          cp -r frontend/dist/* publish/wwwroot/collections/
+
+      - name: Copy seed data
+        run: cp -r backend/seeds publish/seeds
+
+      - name: Generate migration bundle
+        run: |
+          cd backend/src/backend
+          dotnet ef migrations bundle --self-contained -r linux-x64 -o ../../../publish/efbundle --force
+
+      - uses: docker/setup-buildx-action@v4
+      - uses: docker/login-action@v4
+        if: inputs.publish
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Build Linux image
+        id: build
+        uses: docker/build-push-action@v7
+        with:
+          context: .
+          file: deployment/Dockerfile
+          platforms: linux/amd64
+          push: ${{ inputs.publish }}
+          tags: |
+            ghcr.io/${{ github.repository_owner }}/onebighead:${{ github.sha }}
+            ghcr.io/${{ github.repository_owner }}/onebighead:latest
+          labels: |
+            org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
+            org.opencontainers.image.revision=${{ github.sha }}
+      - name: Record published digest
+        if: inputs.publish
+        run: echo 'ghcr.io/${{ github.repository_owner }}/onebighead@${{ steps.build.outputs.digest }}' >> "$GITHUB_STEP_SUMMARY"
