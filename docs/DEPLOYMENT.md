@@ -1,9 +1,6 @@
 # Deploying OneBigHead
 
-CI publishes image candidates to GHCR. Copy the digest from the successful
-workflow summary into `onebighead.app` in [shared/images.json](https://github.com/brporter/shared/blob/main/images.json).
-Merge a separate PR there to deploy. Publishing a tag leaves production unchanged.
-[Shared](https://github.com/brporter/shared) owns production Compose files, routes and rollback.
+After a verified PR merges into main, CI publishes `ghcr.io/brporter/onebighead` with the merge SHA and `latest` tags. Use the digest in the workflow summary for a reproducible release.
 
 When a release includes schema changes, run the migration bundle before (or
 right after) the image lands — the app tolerates a brief window where code is
@@ -16,18 +13,10 @@ Omit `--runtime` for a portable local build. Use
 `-p:OneBigHeadWorkstationGC=true` with a Release publish to build the
 workstation GC comparison candidate.
 
-### 1. VM app stack
+### 1. Runtime configuration
 
-```bash
-# On the VM
-sudo mkdir -p /opt/onebighead
-# Render the onebighead stack using shared/operations/release.py
-# Copy deploy/vm/.env.example to /opt/onebighead/.env and fill in values
-cd /opt/onebighead
-sudo docker compose up -d
-```
-
-Start the shared platform and web network first.
+Configure the application with the settings in `deploy/vm/.env.example`.
+Provide a private PostgreSQL server and set the connection string below.
 
 ### 2. Database access for the app
 
@@ -70,7 +59,6 @@ retries issuance in the background without affecting other sites.
 ## Operations
 
 ```bash
-sudo journalctl -u shell-release.service
 cd /opt/onebighead
 sudo docker compose logs -f app
 ```

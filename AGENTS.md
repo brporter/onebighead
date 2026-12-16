@@ -149,3 +149,17 @@ Key patterns:
 - **Item**: Belongs to Collection and optionally Category, has Properties and Images
 - **ItemTemplate**: Defines property schema, can be system-wide or user-created
 - **CollectionTheme**: Pre-built category/template bundles for quick collection setup
+
+## Pull requests and publication
+
+Start from current main on a feature branch. Every change requires a PR.
+Use the requesting human’s name and GitHub account in the body, for example
+`Responsible: Bryan Porter (@brporter)`. Keep signatures, trailers, titles
+and descriptions human. Do not credit or mention coding assistants.
+
+PRs must build the container, pass all unit tests and cover 100% of executable
+production lines. Add tests for missed paths. Never lower a threshold or
+exclude handwritten code to make CI pass. Wait for **Verify** before merging.
+Closing an unmerged PR does not publish anything.
+
+After a verified PR merges into main, CI publishes `ghcr.io/brporter/onebighead` with the merge SHA and `latest` tags. Use the digest in the workflow summary for a reproducible release.
